@@ -74,6 +74,18 @@ enum RecurringFrequency {
   CUSTOM
 }
 
+enum SplitRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum SplitMemberStatus {
+  ACTIVE
+  LEFT
+  REMOVED
+}
+
 // ─────────────────────────────────────────────
 // USER
 // ─────────────────────────────────────────────
@@ -92,6 +104,9 @@ model User {
 
   accounts Account[]
   settings Setting[]
+
+  splitMemberships   SplitGroupMember[]
+  splitGroupsCreated SplitGroup[]       @relation("SplitGroupCreator")
 
   @@map("users")
 }
@@ -490,4 +505,75 @@ model AuditLog {
   @@index([accountId, createdAt])
   @@index([requestId])
   @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────────
+// SPLIT — shared groups for splitting bills (docs/SPLIT_MODULE_PLAN.md).
+// A group belongs to its members, not to a finance Account: nothing here
+// reads or links to wallets, transactions or personal debts.
+// These tables use no arrays or Json, so they copy to the mirror unchanged.
+// ─────────────────────────────────────────────
+
+model SplitGroup {
+  id              Int      @id @default(autoincrement())
+  name            String   @db.VarChar(100)
+  currency        String   @default("Rs.") @db.VarChar(10)
+  color           String?  @db.VarChar(20)
+  createdByUserId Int?
+  createdBy       User?    @relation("SplitGroupCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  archived        Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  members SplitGroupMember[]
+  invites SplitInvite[]
+
+  @@map("split_groups")
+}
+
+// One person in one group. userId is null for a placeholder: someone added by
+// name before they have an account, who takes the row over when they join.
+// One row per user per group is enforced in the service (no unique index:
+// SQL Server would treat the placeholders' null userIds as duplicates).
+model SplitGroupMember {
+  id          Int               @id @default(autoincrement())
+  groupId     Int
+  group       SplitGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId      Int?
+  user        User?             @relation(fields: [userId], references: [id], onDelete: SetNull)
+  displayName String            @db.VarChar(100)
+  role        SplitRole         @default(MEMBER)
+  status      SplitMemberStatus @default(ACTIVE)
+  joinedAt    DateTime?
+  lastSeenAt  DateTime?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  invites SplitInvite[]
+
+  @@index([groupId, status])
+  @@index([userId])
+  @@map("split_group_members")
+}
+
+// An invite link. With memberId it hands one placeholder to whoever accepts
+// (single use); without it, anyone holding the link joins as a new member
+// until it expires or is revoked.
+model SplitInvite {
+  id                Int               @id @default(autoincrement())
+  groupId           Int
+  group             SplitGroup        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  code              String            @unique @db.VarChar(40)
+  memberId          Int?
+  member            SplitGroupMember? @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  createdByMemberId Int?
+  expiresAt         DateTime
+  usedAt            DateTime?
+  usedByUserId      Int?
+  revokedAt         DateTime?
+  createdAt         DateTime          @default(now())
+
+  @@index([groupId])
+  @@index([memberId])
+  @@map("split_invites")
 }

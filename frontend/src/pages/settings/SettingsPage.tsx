@@ -5,7 +5,10 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
-import { ChevronRight, History, LogOut, User as UserIcon, Lock, Wallet, Mail, Palette } from 'lucide-react';
+import { ChevronRight, History, Home, LogOut, User as UserIcon, Lock, Wallet, Mail, Palette } from 'lucide-react';
+import { PasswordInput } from '@/components/ui/PasswordInput';
+import { cachedHome, saveHomePreference } from '@/lib/home';
+import type { HomeScreen } from '@/services/user.service';
 import { ThemeSegmented } from '@/components/shared/ThemeToggle';
 import { useAuthStore } from '@/stores/auth.store';
 import { useAccountStore } from '@/stores/account.store';
@@ -96,6 +99,16 @@ export function SettingsPage() {
     },
   });
 
+  const [home, setHome] = useState<HomeScreen>(cachedHome);
+  const homeMutation = useMutation({
+    mutationFn: (value: HomeScreen) => saveHomePreference(value),
+    onSuccess: (_res, value) => {
+      setHome(value);
+      toast.success(value === 'split' ? 'Split will open first' : 'Money Manager will open first');
+    },
+    onError: () => toast.error('Could not save the start screen'),
+  });
+
   const currencyMutation = useMutation({
     mutationFn: (newCurrency: string) =>
       accountService.update(activeAccount!.id, { currency: newCurrency }),
@@ -138,6 +151,36 @@ export function SettingsPage() {
             <p className="mt-1 text-xs text-gray-500">System follows your phone or computer setting.</p>
           </div>
           <ThemeSegmented />
+        </div>
+      </section>
+
+      {/* Start screen */}
+      <section className="bg-white rounded-xl border border-gray-200 p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 text-sm font-medium text-gray-700">
+              <Home size={16} /> Start screen
+            </div>
+            <p className="mt-1 text-xs text-gray-500">What opens first when you sign in. Both stay in the menu.</p>
+          </div>
+          <div role="radiogroup" aria-label="Start screen" className="flex gap-1 rounded-xl bg-gray-100 p-1">
+            {([['overview', 'Money Manager'], ['split', 'Split']] as const).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={home === value}
+                disabled={homeMutation.isPending}
+                onClick={() => home !== value && homeMutation.mutate(value)}
+                className={
+                  'h-8 rounded-lg px-3 text-xs font-semibold transition-colors ' +
+                  (home === value ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink')
+                }
+              >
+                {label}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 
@@ -202,11 +245,9 @@ export function SettingsPage() {
           </div>
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Confirm with Password</label>
-            <input
-              type="password"
+            <PasswordInput
               {...regE('password')}
               placeholder="Your current password"
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
             />
             {errE.password && <p className="text-red-500 text-xs mt-1">{errE.password.message}</p>}
           </div>
@@ -251,10 +292,8 @@ export function SettingsPage() {
         <form onSubmit={hsPw((d) => passwordMutation.mutate(d))} className="space-y-3">
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Current Password</label>
-            <input
-              type="password"
+            <PasswordInput
               {...regPw('currentPassword')}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
             />
             {errPw.currentPassword && (
               <p className="text-red-500 text-xs mt-1">{errPw.currentPassword.message}</p>
@@ -262,10 +301,8 @@ export function SettingsPage() {
           </div>
           <div>
             <label className="text-xs text-gray-500 mb-1 block">New Password</label>
-            <input
-              type="password"
+            <PasswordInput
               {...regPw('newPassword')}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
             />
             {errPw.newPassword && (
               <p className="text-red-500 text-xs mt-1">{errPw.newPassword.message}</p>
@@ -273,10 +310,8 @@ export function SettingsPage() {
           </div>
           <div>
             <label className="text-xs text-gray-500 mb-1 block">Confirm New Password</label>
-            <input
-              type="password"
+            <PasswordInput
               {...regPw('confirmPassword')}
-              className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm bg-white"
             />
             {errPw.confirmPassword && (
               <p className="text-red-500 text-xs mt-1">{errPw.confirmPassword.message}</p>

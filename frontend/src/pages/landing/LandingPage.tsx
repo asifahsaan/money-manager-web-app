@@ -6,6 +6,7 @@ import {
   UserPlus, FolderPlus, LineChart, CheckCircle2, Github, Heart,
 } from 'lucide-react';
 import { useAuthStore } from '@/stores/auth.store';
+import { homePath } from '@/lib/home';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 
 // Fixed hex (not theme tokens) so the brand gradient looks the same in light and dark mode.
@@ -57,7 +58,7 @@ export function LandingPage() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
 
   // Logged-in users go straight to the app
-  if (user) return <Navigate to="/overview" replace />;
+  if (user) return <Navigate to={homePath()} replace />;
 
   const navLinks = [
     { href: '#features', label: 'Features' },

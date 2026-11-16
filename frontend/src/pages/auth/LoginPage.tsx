@@ -9,6 +9,8 @@ import { authService } from '@/services/auth.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PasswordInput } from '@/components/ui/PasswordInput';
+import { loadHomePreference, pendingInvite, postAuthPath } from '@/lib/home';
 import { FormField } from '@/components/ui/FormField';
 
 const schema = z.object({
@@ -32,9 +34,11 @@ export function LoginPage() {
     try {
       const res = await authService.login(data);
       if (res.success && res.data) {
+        // Learn the start screen before the token is stored, so the first redirect is already right
+        await loadHomePreference(res.data.token);
         setAuth(res.data.user, res.data.token);
         toast.success('Welcome back!');
-        navigate('/overview', { replace: true });
+        navigate(postAuthPath(), { replace: true });
       }
     } catch (err: unknown) {
       toast.error(apiErrorMessage(err, 'Login failed. Please try again.'));
@@ -45,7 +49,7 @@ export function LoginPage() {
     <div>
       <h2 className="text-2xl font-semibold tracking-tight text-app-text mb-1">Welcome back</h2>
       <p className="text-sm text-app-text-secondary mb-6">
-        Sign in to your account
+        {pendingInvite() ? 'Sign in to join the group you were invited to' : 'Sign in to your account'}
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
@@ -61,9 +65,8 @@ export function LoginPage() {
         </FormField>
 
         <FormField label="Password" required error={errors.password?.message}>
-          <Input
+          <PasswordInput
             {...register('password')}
-            type="password"
             placeholder="••••••••"
             autoComplete="current-password"
             error={!!errors.password}

@@ -1,4 +1,5 @@
-import { Controller, Patch, Post, Body, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Patch, Post, Put, Body, UseGuards, HttpCode, HttpStatus } from '@nestjs/common';
+import { UpdatePreferencesDto } from './dto/update-preferences.dto';
 import { Throttle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { CurrentUser, JwtUser } from '../common/decorators/current-user.decorator';
@@ -15,6 +16,16 @@ export class UsersController {
   @Patch('me')
   updateProfile(@Body() dto: UpdateProfileDto, @CurrentUser() user: JwtUser) {
     return this.usersService.updateProfile(user.sub, dto);
+  }
+
+  @Get('me/preferences')
+  getPreferences(@CurrentUser() user: JwtUser) {
+    return this.usersService.getPreferences(user.sub);
+  }
+
+  @Put('me/preferences')
+  updatePreferences(@Body() dto: UpdatePreferencesDto, @CurrentUser() user: JwtUser) {
+    return this.usersService.updatePreferences(user.sub, dto);
   }
 
   @Post('me/change-password')

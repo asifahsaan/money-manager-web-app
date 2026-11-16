@@ -209,6 +209,28 @@ Found in a full code review; verified end-to-end against an isolated Postgres (1
 
 ---
 
+## Split Module, Phase 1 — groups, members, invites (Nov 2026) — ✅ BUILT, NOT RELEASED
+
+Branch `feature/split-module` (not merged, not pushed). Plan and decisions: `docs/SPLIT_MODULE_PLAN.md`.
+
+- [x] Tables `split_groups`, `split_group_members`, `split_invites` (migration `20261116000000_split_groups`)
+- [x] Backend module `backend/src/split/`: groups, members (incl. people added by name before they join), invite links, roles (owner / admin / member)
+- [x] Access rule: every split request is checked against group membership; the module imports no finance module
+- [x] Start-screen preference (`GET/PUT /users/me/preferences`, stored in `settings`): Money Manager or Split opens first
+- [x] Frontend: `/split` (groups), `/split/:groupId` (members, roles, invites), `/join/:code` (invite landing, works signed out)
+- [x] Split in the sidebar and the phone tab bar; Calendar moved to a new phone "More" menu, which also finally gives phones Statements, Tax Report, Activity Log, Settings and Log out
+- [x] Eye button on every password box (login, register, settings)
+
+Checked: backend and frontend typecheck and build; 55 API checks and a browser run-through, both against a throwaway local Postgres (production was not touched).
+
+Before this reaches users:
+- Phase 2 (bills, shares, balances, settle up, activity) — the group screen says so.
+- Add the three split tables to `backend/scripts/lib/tables.ts` and re-run `npm run mirror:setup` **after** the migration is on production. Doing it earlier makes the nightly mirror sync fail, because it would look for tables production does not have yet.
+- Release notes entry and version bump (planned as 1.18.0 with Phase 2).
+- `npm run lint` cannot run in either project: ESLint is not installed.
+
+---
+
 ## Bug Fixes Applied
 
 | Bug | Root Cause | Fix |

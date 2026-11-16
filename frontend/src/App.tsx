@@ -27,16 +27,20 @@ const ActivityLogPage = page(() => import('@/pages/activity/ActivityLogPage'), '
 const PrivacyPage = page(() => import('@/pages/legal/PrivacyPage'), 'PrivacyPage');
 const AdminPage = page(() => import('@/pages/admin/AdminPage'), 'AdminPage');
 const LandingPage = page(() => import('@/pages/landing/LandingPage'), 'LandingPage');
+const SplitGroupsPage = page(() => import('@/pages/split/SplitGroupsPage'), 'SplitGroupsPage');
+const SplitGroupPage = page(() => import('@/pages/split/SplitGroupPage'), 'SplitGroupPage');
+const JoinPage = page(() => import('@/pages/split/JoinPage'), 'JoinPage');
 
 const withSuspense = (el: React.ReactNode) => <Suspense fallback={<PageLoader />}>{el}</Suspense>;
 import { setupNativeApp } from '@/lib/native';
+import { homePath } from '@/lib/home';
 import { RouteErrorScreen } from '@/components/shared/ConnectionStatus';
 
 const isNative = Capacitor.isNativePlatform();
 
 function RootRoute() {
   const token = useAuthStore((s) => s.token);
-  if (isNative) return <Navigate to={token ? '/overview' : '/login'} replace />;
+  if (isNative) return <Navigate to={token ? homePath() : '/login'} replace />;
   return withSuspense(<LandingPage />);
 }
 
@@ -78,8 +82,12 @@ const router = createBrowserRouter([
       { path: '/statements', element: withSuspense(<StatementsPage />) },
       { path: '/tax-report', element: withSuspense(<TaxReportPage />) },
       { path: '/activity-log', element: withSuspense(<ActivityLogPage />) },
+      { path: '/split', element: withSuspense(<SplitGroupsPage />) },
+      { path: '/split/:groupId', element: withSuspense(<SplitGroupPage />) },
     ],
   },
+  // An invite link: opens signed in or signed out
+  { path: '/join/:code', element: withSuspense(<JoinPage />), errorElement: <RouteErrorScreen /> },
   { path: '/admin', element: withSuspense(<AdminPage />) },
   { path: '/privacy', element: withSuspense(<PrivacyPage />) },
   { path: '*', element: <Navigate to="/" replace /> },

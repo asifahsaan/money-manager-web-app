@@ -4,6 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { useAuthStore } from '@/stores/auth.store';
 import { BrandMark } from '@/components/shared/BrandMark';
+import { postAuthPath } from '@/lib/home';
 
 const POINTS = [
   'Every rupee across cash, bank and JazzCash in one place',
@@ -17,7 +18,7 @@ export function AuthLayout() {
   const token = useAuthStore((s) => s.token);
 
   if (token) {
-    return <Navigate to="/overview" replace />;
+    return <Navigate to={postAuthPath()} replace />;
   }
 
   return (

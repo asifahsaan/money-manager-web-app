@@ -19,6 +19,7 @@ import { StatementsModule } from './statements/statements.module';
 import { TaxReportModule } from './tax-report/tax-report.module';
 import { InsightsModule } from './insights/insights.module';
 import { AuditModule } from './audit/audit.module';
+import { SplitModule } from './split/split.module';
 
 @Module({
   imports: [
@@ -45,6 +46,7 @@ import { AuditModule } from './audit/audit.module';
     TaxReportModule,
     InsightsModule,
     AuditModule,
+    SplitModule,
   ],
   providers: [{ provide: APP_GUARD, useClass: ThrottlerGuard }],
 })

@@ -9,6 +9,7 @@ import {
   Settings,
   Shield,
   History,
+  Users,
   type LucideIcon,
 } from 'lucide-react';
 
@@ -17,7 +18,7 @@ export interface NavItem {
   label: string;
   shortLabel: string;
   icon: LucideIcon;
-  /** false = desktop sidebar only (the mobile tab bar holds 5 items) */
+  /** false = desktop sidebar and the phone's "More" menu (the mobile tab bar holds 5 items) */
   mobile?: boolean;
 }
 
@@ -25,7 +26,8 @@ export interface NavItem {
 export const PRIMARY_NAV: NavItem[] = [
   { to: '/overview', label: 'Overview', shortLabel: 'Home', icon: LayoutDashboard },
   { to: '/transactions', label: 'Transactions', shortLabel: 'Activity', icon: ArrowLeftRight },
-  { to: '/calendar', label: 'Calendar', shortLabel: 'Calendar', icon: CalendarDays },
+  { to: '/split', label: 'Split', shortLabel: 'Split', icon: Users },
+  { to: '/calendar', label: 'Calendar', shortLabel: 'Calendar', icon: CalendarDays, mobile: false },
   { to: '/statistics', label: 'Statistics', shortLabel: 'Stats', icon: PieChart },
   { to: '/wallet', label: 'Wallets & Plans', shortLabel: 'Wallets', icon: Wallet },
   { to: '/statements', label: 'Statements', shortLabel: 'Statements', icon: FileText, mobile: false },
@@ -39,6 +41,7 @@ export const ADMIN_NAV: NavItem = { to: '/admin', label: 'Admin', shortLabel: 'A
 const TITLES: [string, string][] = [
   ['/overview', 'Overview'],
   ['/transactions', 'Transactions'],
+  ['/split', 'Split'],
   ['/calendar', 'Calendar'],
   ['/statistics', 'Statistics'],
   ['/wallet/', 'Wallet details'],

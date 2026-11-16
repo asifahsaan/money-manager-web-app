@@ -2,8 +2,10 @@ import { Injectable, BadRequestException, NotFoundException } from '@nestjs/comm
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { User } from '@prisma/client';
+import { HOME_SCREENS, HomeScreen } from './dto/update-preferences.dto';
 
 const SALT_ROUNDS = 10;
+const HOME_SCREEN_KEY = 'homeScreen';
 
 @Injectable()
 export class UsersService {
@@ -52,6 +54,22 @@ export class UsersService {
 
     const updated = await this.prisma.user.update({ where: { id }, data: { email: newEmail } });
     return this.sanitize(updated);
+  }
+
+  /** Per-user choices kept in the settings table, so they follow the user to every device. */
+  async getPreferences(userId: number): Promise<{ homeScreen: HomeScreen }> {
+    const row = await this.prisma.setting.findUnique({ where: { userId_key: { userId, key: HOME_SCREEN_KEY } } });
+    const homeScreen = HOME_SCREENS.find((h) => h === row?.value) ?? 'overview';
+    return { homeScreen };
+  }
+
+  async updatePreferences(userId: number, prefs: { homeScreen: HomeScreen }): Promise<{ homeScreen: HomeScreen }> {
+    await this.prisma.setting.upsert({
+      where: { userId_key: { userId, key: HOME_SCREEN_KEY } },
+      create: { userId, key: HOME_SCREEN_KEY, value: prefs.homeScreen },
+      update: { value: prefs.homeScreen },
+    });
+    return { homeScreen: prefs.homeScreen };
   }
 
   async findByEmail(email: string): Promise<User | null> {

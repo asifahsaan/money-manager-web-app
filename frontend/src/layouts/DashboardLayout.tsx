@@ -13,6 +13,8 @@ import { WhatsNewButton } from '@/components/shared/WhatsNew';
 import { ThemeToggle } from '@/components/shared/ThemeToggle';
 import { DueDebtsBell } from '@/components/shared/DueDebtsBell';
 import { BrandMark } from '@/components/shared/BrandMark';
+import { MobileMenu } from '@/components/shared/MobileMenu';
+import { loadHomePreference } from '@/lib/home';
 import { pageTitle } from '@/components/shared/navigation';
 import { TransactionModal } from '@/pages/transactions/components/TransactionModal';
 import { PageLoader } from '@/components/ui/LoadingSpinner';
@@ -58,6 +60,11 @@ export function DashboardLayout() {
     if (token) void loadAccounts();
   }, [token, loadAccounts]);
 
+  // Pick up a start-screen change made on another device
+  useEffect(() => {
+    if (token) void loadHomePreference();
+  }, [token]);
+
   const refresh = useCallback(
     () => Promise.all([loadAccounts(), qc.invalidateQueries()]),
     [loadAccounts, qc],
@@ -83,6 +90,8 @@ export function DashboardLayout() {
   if (loadingAccounts) return <PageLoader />;
 
   const currency = accounts.find((a) => a.id === activeAccountId)?.currency ?? 'Rs.';
+  // Split groups are shared and have nothing to do with the finance account in use
+  const inSplit = pathname.startsWith('/split');
   // Nothing to show: accounts never loaded, or this page's data failed while the connection is down
   const showError = accounts.length === 0 ? !!problem : !!problem && pageDataMissing;
 
@@ -110,10 +119,14 @@ export function DashboardLayout() {
             <h1 className="truncate text-base font-semibold tracking-tight text-ink lg:text-lg">
               {pageTitle(pathname)}
             </h1>
-            <span className="mx-1 hidden h-5 w-px bg-line sm:block" />
-            <div className="hidden sm:block">
-              <AccountSelector />
-            </div>
+            {!inSplit && (
+              <>
+                <span className="mx-1 hidden h-5 w-px bg-line sm:block" />
+                <div className="hidden sm:block">
+                  <AccountSelector />
+                </div>
+              </>
+            )}
           </div>
 
           <div className="flex flex-shrink-0 items-center gap-1">
@@ -121,7 +134,8 @@ export function DashboardLayout() {
             <WhatsNewButton />
             <DueDebtsBell />
             <ThemeToggle />
-            {activeAccountId && (
+            <MobileMenu />
+            {activeAccountId && !inSplit && (
               <button
                 onClick={() => setQuickAddOpen(true)}
                 className="ml-1 hidden h-9 items-center gap-1.5 rounded-lg bg-primary px-3.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-primary-700 md:flex"
@@ -134,9 +148,11 @@ export function DashboardLayout() {
         </header>
 
         {/* Account switcher gets its own row on small phones */}
-        <div className="border-b border-line bg-surface px-4 py-2 sm:hidden">
-          <AccountSelector />
-        </div>
+        {!inSplit && (
+          <div className="border-b border-line bg-surface px-4 py-2 sm:hidden">
+            <AccountSelector />
+          </div>
+        )}
 
         {problem && !showError && <ConnectionBanner problem={problem} onRetry={refresh} />}
 

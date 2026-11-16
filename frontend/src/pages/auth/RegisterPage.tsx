@@ -11,6 +11,8 @@ import { useAccountStore } from '@/stores/account.store';
 import { accountService } from '@/services/account.service';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PasswordInput } from '@/components/ui/PasswordInput';
+import { cacheHome, pendingInvite, postAuthPath, saveHomePreference } from '@/lib/home';
 import { FormField } from '@/components/ui/FormField';
 
 const schema = z
@@ -47,6 +49,8 @@ export function RegisterPage() {
       });
 
       if (res.success && res.data) {
+        // A new account starts from its own default, not the last person's choice on this device
+        cacheHome(pendingInvite() ? 'split' : 'overview');
         setAuth(res.data.user, res.data.token);
 
         // Fetch accounts so the store is populated immediately
@@ -59,8 +63,18 @@ export function RegisterPage() {
           // Non-fatal — dashboard will refetch
         }
 
+        // Someone who signed up from an invite link came for the group: open Split first
+        // from now on. They can change it in Settings.
+        if (pendingInvite()) {
+          try {
+            await saveHomePreference('split');
+          } catch {
+            // Non-fatal — they still land on the invite right now
+          }
+        }
+
         toast.success('Account created! Welcome to Money Manager.');
-        navigate('/overview', { replace: true });
+        navigate(postAuthPath(), { replace: true });
       }
     } catch (err: unknown) {
       toast.error(apiErrorMessage(err, 'Registration failed. Please try again.'));
@@ -71,7 +85,9 @@ export function RegisterPage() {
     <div>
       <h2 className="text-2xl font-semibold tracking-tight text-app-text mb-1">Create account</h2>
       <p className="text-sm text-app-text-secondary mb-6">
-        Start tracking your finances today
+        {pendingInvite()
+          ? 'One account for the group you were invited to, and for your own money if you want it'
+          : 'Start tracking your finances today'}
       </p>
 
       <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
@@ -98,9 +114,8 @@ export function RegisterPage() {
         </FormField>
 
         <FormField label="Password" required error={errors.password?.message}>
-          <Input
+          <PasswordInput
             {...register('password')}
-            type="password"
             placeholder="Min. 6 characters"
             autoComplete="new-password"
             error={!!errors.password}
@@ -113,9 +128,8 @@ export function RegisterPage() {
           required
           error={errors.confirmPassword?.message}
         >
-          <Input
+          <PasswordInput
             {...register('confirmPassword')}
-            type="password"
             placeholder="Repeat password"
             autoComplete="new-password"
             error={!!errors.confirmPassword}
