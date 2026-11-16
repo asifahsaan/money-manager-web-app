@@ -15,6 +15,22 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.18.0',
+    date: '2026-11-17',
+    title: 'Split bills with family and friends',
+    changes: [
+      { kind: 'new', text: 'Split: make a group for your home or a trip, add the bills you share, and see who owes whom. It is in the menu and on the phone tab bar.' },
+      { kind: 'new', text: 'Add a bill in three steps: what it was, who paid, and how it is split — equally, by exact amounts, or item by item. More than one person can pay.' },
+      { kind: 'new', text: 'Balances show what you owe and what you are owed, person by person. Tap a person to see every bill and payment between you.' },
+      { kind: 'new', text: 'Settle up: record a payment when money changes hands and both balances update.' },
+      { kind: 'new', text: 'Anyone in the group can correct a bill. The Activity tab shows who added, edited or deleted what, when, and how it changed the balances.' },
+      { kind: 'new', text: 'Invite people with a link, or add them by name first and send their link later. Your wallets and other records stay private: a group only sees its own bills.' },
+      { kind: 'new', text: 'Settings → Start screen: choose whether Money Manager or Split opens first.' },
+      { kind: 'new', text: 'Phones get a More menu at the top with Calendar, Statements, Tax Report, Activity Log, Settings and Log out.' },
+      { kind: 'improved', text: 'Password boxes have an eye button to check what you typed.' },
+    ],
+  },
+  {
     version: '1.17.0',
     date: '2026-11-09',
     title: 'Activity log',

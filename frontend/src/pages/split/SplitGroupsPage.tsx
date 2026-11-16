@@ -6,6 +6,7 @@ import { ChevronRight, Plus, Users } from 'lucide-react';
 import { splitService } from '@/services/split.service';
 import { useAuthStore } from '@/stores/auth.store';
 import { apiErrorMessage } from '@/lib/api-error';
+import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { CURRENCIES, MemberAvatar, RoleBadge, Sheet, fieldClass, labelClass } from './components/ui';
 import { SPLIT_REFETCH_MS } from './constants';
@@ -70,9 +71,11 @@ export function SplitGroupsPage() {
                     <RoleBadge role={g.myRole} />
                   </span>
                   <span className="mt-0.5 block text-xs text-ink-muted">
-                    {g.memberCount} {g.memberCount === 1 ? 'member' : 'members'} · {g.currency}
+                    {g.memberCount} {g.memberCount === 1 ? 'member' : 'members'}
+                    {g.unread > 0 && <span className="font-semibold text-primary-600"> · {g.unread} new</span>}
                   </span>
                 </span>
+                <GroupBalance youOwe={Number(g.youOwe)} owedToYou={Number(g.owedToYou)} currency={g.currency} />
                 <ChevronRight size={18} className="flex-shrink-0 text-gray-400" />
               </Link>
             </li>
@@ -82,6 +85,25 @@ export function SplitGroupsPage() {
 
       {creating && <CreateGroupSheet onClose={() => setCreating(false)} />}
     </div>
+  );
+}
+
+/** The one number that matters on the list: what you owe, or what is owed to you. */
+function GroupBalance({ youOwe, owedToYou, currency }: { youOwe: number; owedToYou: number; currency: string }) {
+  if (youOwe === 0 && owedToYou === 0) return <span className="flex-shrink-0 text-xs text-ink-muted">settled up</span>;
+  const lines = [
+    youOwe > 0 && { label: 'you owe', value: youOwe, tone: 'text-expense' },
+    owedToYou > 0 && { label: 'you are owed', value: owedToYou, tone: 'text-income' },
+  ].filter((x): x is { label: string; value: number; tone: string } => !!x);
+  return (
+    <span className="flex-shrink-0 text-right">
+      {lines.map((l) => (
+        <span key={l.label} className="block leading-tight">
+          <span className="block text-[11px] text-ink-muted">{l.label}</span>
+          <span className={cn('block text-sm font-semibold tabular-nums', l.tone)}>{formatCurrency(l.value, currency)}</span>
+        </span>
+      ))}
+    </span>
   );
 }
 

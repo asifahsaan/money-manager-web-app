@@ -2,6 +2,9 @@ import { BadRequestException, ForbiddenException, Injectable, NotFoundException 
 import { Prisma, PrismaClient } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { SplitAccessService, memberView, outranks } from './split-access.service';
+import { SplitLedgerService } from './split-ledger.service';
+import { SplitActivityService } from './split-activity.service';
+import { fromMinor } from './split-math';
 import { AddSplitMemberDto, CreateSplitGroupDto, UpdateSplitGroupDto, UpdateSplitMemberDto } from './dto/split.dto';
 
 type Db = PrismaClient | Prisma.TransactionClient;
@@ -32,6 +35,8 @@ export class SplitGroupsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly access: SplitAccessService,
+    private readonly ledger: SplitLedgerService,
+    private readonly activity: SplitActivityService,
   ) {}
 
   // ── Groups ────────────────────────────────────────────────────────────
@@ -44,16 +49,28 @@ export class SplitGroupsService {
       },
       orderBy: { createdAt: 'asc' },
     });
-    return memberships.map(({ group, role }) => ({
-      id: group.id,
-      name: group.name,
-      currency: group.currency,
-      color: group.color,
-      archived: group.archived,
-      createdAt: group.createdAt,
-      myRole: role,
-      memberCount: group._count.members,
-    }));
+    return Promise.all(
+      memberships.map(async ({ group, role, id: memberId, lastSeenAt }) => {
+        const [pairs, unread] = await Promise.all([
+          this.ledger.pairs(this.prisma, group.id),
+          this.activity.unreadCount(memberId, group.id, lastSeenAt),
+        ]);
+        const { youOwe, owedToYou } = this.ledger.position(pairs, memberId);
+        return {
+          id: group.id,
+          name: group.name,
+          currency: group.currency,
+          color: group.color,
+          archived: group.archived,
+          createdAt: group.createdAt,
+          myRole: role,
+          memberCount: group._count.members,
+          youOwe: fromMinor(youOwe),
+          owedToYou: fromMinor(owedToYou),
+          unread,
+        };
+      }),
+    );
   }
 
   async create(userId: number, dto: CreateSplitGroupDto) {
@@ -87,11 +104,11 @@ export class SplitGroupsService {
     const me = await this.access.member(groupId, userId);
     const group = await this.prisma.splitGroup.findUnique({
       where: { id: groupId },
-      include: { members: { where: { status: 'ACTIVE' } } },
+      include: { members: true },
     });
     if (!group) throw new NotFoundException('Group not found');
 
-    const members = [...group.members].sort(
+    const members = group.members.filter((m) => m.status === 'ACTIVE').sort(
       (a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role] || a.displayName.localeCompare(b.displayName),
     );
     return {
@@ -104,6 +121,9 @@ export class SplitGroupsService {
       myRole: me.role,
       myMemberId: me.id,
       members: members.map((m) => memberView(m, userId)),
+      // People who left or were removed: old bills still need their names
+      formerMembers: group.members.filter((m) => m.status !== 'ACTIVE').map((m) => memberView(m, userId)),
+      unread: await this.activity.unreadCount(me.id, groupId, me.lastSeenAt),
     };
   }
 
@@ -123,7 +143,13 @@ export class SplitGroupsService {
 
   async remove(groupId: number, userId: number): Promise<void> {
     await this.access.member(groupId, userId, 'OWNER');
-    await this.prisma.splitGroup.delete({ where: { id: groupId } });
+    // Bills and payments go first: they point at members, and the database
+    // refuses to drop a member that money records still refer to.
+    await this.prisma.$transaction([
+      this.prisma.splitExpense.deleteMany({ where: { groupId } }),
+      this.prisma.splitSettlement.deleteMany({ where: { groupId } }),
+      this.prisma.splitGroup.delete({ where: { id: groupId } }),
+    ]);
   }
 
   // ── Members ───────────────────────────────────────────────────────────
@@ -179,8 +205,10 @@ export class SplitGroupsService {
     if (target.role === 'OWNER') throw new ForbiddenException('The owner cannot be removed');
     if (target.role === 'ADMIN' && me.role !== 'OWNER') throw new ForbiddenException('Only the owner can remove an admin');
 
-    if (target.userId === null) {
-      // A placeholder nobody claimed: nothing to keep
+    await this.assertSettled(groupId, target.id, `${target.displayName} still has a balance in this group. Settle it first, then remove them.`);
+
+    if (target.userId === null && !(await this.ledger.hasHistory(this.prisma, target.id))) {
+      // A placeholder nobody claimed and no bill mentions: nothing to keep
       await this.prisma.splitGroupMember.delete({ where: { id: target.id } });
     } else {
       await this.prisma.splitGroupMember.update({ where: { id: target.id }, data: { status: 'REMOVED', role: 'MEMBER' } });
@@ -192,7 +220,13 @@ export class SplitGroupsService {
     if (me.role === 'OWNER') {
       throw new BadRequestException('You own this group. Make another member the owner first, or delete the group.');
     }
+    await this.assertSettled(groupId, me.id, 'You still have a balance in this group. Settle up first, then you can leave.');
     await this.prisma.splitGroupMember.update({ where: { id: me.id }, data: { status: 'LEFT', role: 'MEMBER' } });
+  }
+
+  /** Nobody leaves with money still owed either way, so a debt never loses its other side. */
+  private async assertSettled(groupId: number, memberId: number, message: string): Promise<void> {
+    if ((await this.ledger.netOf(this.prisma, groupId, memberId)) !== 0) throw new BadRequestException(message);
   }
 
   private async activeMember(groupId: number, memberId: number) {

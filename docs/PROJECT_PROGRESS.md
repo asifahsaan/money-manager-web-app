@@ -209,25 +209,36 @@ Found in a full code review; verified end-to-end against an isolated Postgres (1
 
 ---
 
-## Split Module, Phase 1 — groups, members, invites (Nov 2026) — ✅ BUILT, NOT RELEASED
+## Split Module — v1.18.0 (Nov 2026) — ✅ BUILT, NOT RELEASED
 
 Branch `feature/split-module` (not merged, not pushed). Plan and decisions: `docs/SPLIT_MODULE_PLAN.md`.
 
+Phase 1 — groups
 - [x] Tables `split_groups`, `split_group_members`, `split_invites` (migration `20261116000000_split_groups`)
-- [x] Backend module `backend/src/split/`: groups, members (incl. people added by name before they join), invite links, roles (owner / admin / member)
-- [x] Access rule: every split request is checked against group membership; the module imports no finance module
+- [x] Groups, members (incl. people added by name before they join), invite links, roles (owner / admin / member)
 - [x] Start-screen preference (`GET/PUT /users/me/preferences`, stored in `settings`): Money Manager or Split opens first
-- [x] Frontend: `/split` (groups), `/split/:groupId` (members, roles, invites), `/join/:code` (invite landing, works signed out)
-- [x] Split in the sidebar and the phone tab bar; Calendar moved to a new phone "More" menu, which also finally gives phones Statements, Tax Report, Activity Log, Settings and Log out
+- [x] Split in the sidebar and the phone tab bar; Calendar moved to a new phone "More" menu, which also gives phones Statements, Tax Report, Activity Log, Settings and Log out
 - [x] Eye button on every password box (login, register, settings)
 
-Checked: backend and frontend typecheck and build; 55 API checks and a browser run-through, both against a throwaway local Postgres (production was not touched).
+Phase 2 — bills
+- [x] Tables `split_expenses`, `split_expense_items`, `split_expense_payers`, `split_shares`, `split_settlements`, `split_activity` (migration `20261116010000_split_bills`)
+- [x] `split-math.ts`: all arithmetic in whole paisa — equal split, who-owes-whom per bill, pair balances, member totals. Unit tests: `npm run test:split` (Node's own test runner; jest is configured in package.json but not installed)
+- [x] Bills (one amount or item by item; equal or exact shares; one or several payers), payments, balances, ledger between two members, activity log with the balance change of every action, unread counts
+- [x] Anyone may edit any bill; delete is for the person who added it or an admin; every change is logged
+- [x] Nobody leaves or is removed with a balance; people who leave stay on old bills as former members
+- [x] Frontend: group screen with Bills / Balances / Activity / Members tabs, add/edit bill sheet, bill detail with history, settle-up sheet, pair ledger
+
+Access rule: every split request is checked against group membership; the module imports no finance module and creates nothing in a member's personal account.
+
+Checked: backend and frontend typecheck and build; 10 arithmetic tests; 119 API checks (55 groups + 64 bills) and a browser run-through on desktop and phone size, all against a throwaway local Postgres. Production was not touched.
 
 Before this reaches users:
-- Phase 2 (bills, shares, balances, settle up, activity) — the group screen says so.
-- Add the three split tables to `backend/scripts/lib/tables.ts` and re-run `npm run mirror:setup` **after** the migration is on production. Doing it earlier makes the nightly mirror sync fail, because it would look for tables production does not have yet.
-- Release notes entry and version bump (planned as 1.18.0 with Phase 2).
+- Merge and push; Render applies both migrations on deploy.
+- Then add the nine split tables to `backend/scripts/lib/tables.ts` (parents first: groups, members, invites, expenses, items, payers, shares, settlements, activity) and re-run `npm run mirror:setup`. Doing it before production has the tables makes the nightly mirror sync fail.
+- Rebuild the Android APK if the app should have Split.
 - `npm run lint` cannot run in either project: ESLint is not installed.
+
+Not built (see the plan): link to the personal ledger (Phase 3), recurring bills and push notifications (Phase 4), percentage splits, an owner override for removing a member who still has a balance.
 
 ---
 

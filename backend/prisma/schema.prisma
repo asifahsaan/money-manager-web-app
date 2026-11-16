@@ -86,6 +86,11 @@ enum SplitMemberStatus {
   REMOVED
 }
 
+enum SplitShareType {
+  EQUAL
+  EXACT
+}
+
 // ─────────────────────────────────────────────
 // USER
 // ─────────────────────────────────────────────
@@ -525,8 +530,11 @@ model SplitGroup {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  members SplitGroupMember[]
-  invites SplitInvite[]
+  members     SplitGroupMember[]
+  invites     SplitInvite[]
+  expenses    SplitExpense[]
+  settlements SplitSettlement[]
+  activity    SplitActivity[]
 
   @@map("split_groups")
 }
@@ -549,7 +557,11 @@ model SplitGroupMember {
   createdAt   DateTime          @default(now())
   updatedAt   DateTime          @updatedAt
 
-  invites SplitInvite[]
+  invites         SplitInvite[]
+  payments        SplitExpensePayer[]
+  shares          SplitShare[]
+  settlementsFrom SplitSettlement[]   @relation("SplitSettlementFrom")
+  settlementsTo   SplitSettlement[]   @relation("SplitSettlementTo")
 
   @@index([groupId, status])
   @@index([userId])
@@ -576,4 +588,121 @@ model SplitInvite {
   @@index([groupId])
   @@index([memberId])
   @@map("split_invites")
+}
+
+// A shared bill. Its total is the sum of its items; who paid is in payers and
+// what each person owes for it is in the items' shares. Deleting only sets
+// deletedAt, so the history and the activity log stay readable.
+model SplitExpense {
+  id                Int        @id @default(autoincrement())
+  groupId           Int
+  group             SplitGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  title             String     @db.VarChar(150)
+  totalAmount       Decimal    @db.Decimal(18, 2)
+  date              DateTime   @db.Date
+  // "HH:MM" on the payer's clock; optional
+  time              String?    @db.VarChar(5)
+  category          String?    @db.VarChar(30)
+  note              String?    @db.Text
+  createdByMemberId Int
+  updatedByMemberId Int?
+  deletedAt         DateTime?
+  deletedByMemberId Int?
+  createdAt         DateTime   @default(now())
+  updatedAt         DateTime   @updatedAt
+
+  items  SplitExpenseItem[]
+  payers SplitExpensePayer[]
+
+  @@index([groupId, deletedAt, date])
+  @@map("split_expenses")
+}
+
+// One line of a bill. A simple bill has a single item.
+model SplitExpenseItem {
+  id        Int            @id @default(autoincrement())
+  expenseId Int
+  expense   SplitExpense   @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  name      String         @db.VarChar(150)
+  amount    Decimal        @db.Decimal(18, 2)
+  // How the shares were chosen (kept so an edit opens the same way)
+  splitType SplitShareType @default(EQUAL)
+  sortOrder Int            @default(0)
+
+  shares SplitShare[]
+
+  @@index([expenseId])
+  @@map("split_expense_items")
+}
+
+// Who handed over the money for a bill. The rows add up to the bill's total.
+model SplitExpensePayer {
+  id        Int              @id @default(autoincrement())
+  expenseId Int
+  expense   SplitExpense     @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+  memberId  Int
+  member    SplitGroupMember @relation(fields: [memberId], references: [id], onDelete: NoAction)
+  amount    Decimal          @db.Decimal(18, 2)
+
+  @@index([expenseId])
+  @@index([memberId])
+  @@map("split_expense_payers")
+}
+
+// What one person owes for one item, stored as an exact amount so the numbers
+// never drift from rounding. The rows add up to the item's amount.
+model SplitShare {
+  id       Int              @id @default(autoincrement())
+  itemId   Int
+  item     SplitExpenseItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  memberId Int
+  member   SplitGroupMember @relation(fields: [memberId], references: [id], onDelete: NoAction)
+  amount   Decimal          @db.Decimal(18, 2)
+
+  @@index([itemId])
+  @@index([memberId])
+  @@map("split_shares")
+}
+
+// Money one member actually gave another to settle up.
+model SplitSettlement {
+  id                Int              @id @default(autoincrement())
+  groupId           Int
+  group             SplitGroup       @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  fromMemberId      Int
+  from              SplitGroupMember @relation("SplitSettlementFrom", fields: [fromMemberId], references: [id], onDelete: NoAction)
+  toMemberId        Int
+  to                SplitGroupMember @relation("SplitSettlementTo", fields: [toMemberId], references: [id], onDelete: NoAction)
+  amount            Decimal          @db.Decimal(18, 2)
+  date              DateTime         @db.Date
+  note              String?          @db.VarChar(255)
+  createdByMemberId Int
+  deletedAt         DateTime?
+  deletedByMemberId Int?
+  createdAt         DateTime         @default(now())
+
+  @@index([groupId, deletedAt])
+  @@map("split_settlements")
+}
+
+// Who did what in a group, and how it moved the balances. Rows are only ever
+// added. This is also what members are notified from.
+model SplitActivity {
+  id            Int        @id @default(autoincrement())
+  groupId       Int
+  group         SplitGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  actorMemberId Int
+  // EXPENSE | SETTLEMENT
+  entity        String     @db.VarChar(20)
+  entityId      Int
+  // CREATED | EDITED | DELETED
+  action        String     @db.VarChar(20)
+  summary       String     @db.Text
+  // One line per pair of members whose balance changed; null when none did
+  balanceNote   String?    @db.Text
+  createdAt     DateTime   @default(now())
+
+  @@index([groupId, createdAt])
+  @@index([entity, entityId])
+  @@map("split_activity")
 }

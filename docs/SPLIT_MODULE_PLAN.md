@@ -1,6 +1,7 @@
 # Split Module — Plan for Phase 1 and Phase 2
 
-Status: **approved 16 Nov 2026. Phase 1 is built on branch `feature/split-module`; Phase 2 is next.**
+Status: **approved 16 Nov 2026. Phases 1 and 2 are built on branch `feature/split-module` (v1.18.0, not released).**
+Where the build differs from this plan is listed in section 11.
 Written: 16 Nov 2026 · App version at time of writing: 1.17.0
 
 ## 1. What we are building
@@ -19,7 +20,7 @@ sharing household bills and shopping).
 | Phase | Scope | In this plan |
 |---|---|---|
 | 1 | Groups, members, invites, roles, start screen | Yes — built |
-| 2 | Bills, shares, balances, settle up, activity | Yes |
+| 2 | Bills, shares, balances, settle up, activity | Yes — built |
 | 3 | Optional link to the personal ledger (auto transaction + debt entries) | Later |
 | 4 | Recurring bills, reminders, push notifications | Later |
 
@@ -227,3 +228,21 @@ three each see 5,000 owed, one settles, and both sides show the reduced balance 
 - Until Phase 3, a split does not create any entry in a member's personal Money Manager account.
 - An invite link opened on a phone opens the website, not the Android app.
 - If an account is deleted by an admin, its group memberships turn back into unclaimed names.
+
+## 11. Where the build differs from the plan
+
+- **Who owes whom is worked out per bill, not per item.** For each bill, a person's position is
+  what they paid minus their share of all its items; those who are short owe those who paid
+  extra. The totals are the same as the Umrah app's per-item method, the explanation is simpler
+  ("on this bill you were 5,000 short"), and it stays exact in whole paisa.
+- **Bills have `date` and `time` columns, no separate `datetime`.**
+- **Item-by-item bills split each item equally** between the people chosen for it. Exact amounts
+  are for one-amount bills. (The API accepts exact shares per item.)
+- **No owner override** for removing a member who still has a balance: they must be settled first.
+  A payment can be recorded on their behalf by an admin.
+- **Deleting a bill**: the person who added it, or an admin. Editing is open to everyone.
+- **No `GET /split/summary`**: the groups list already carries each group's "you owe / you are
+  owed" and unread count.
+- **Categories** are a fixed list: bills, groceries, food, rent, transport, shopping, health,
+  travel, other.
+- **Tests** use Node's built-in runner (`npm run test:split`), not jest.
