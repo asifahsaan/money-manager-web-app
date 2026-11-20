@@ -20,9 +20,10 @@ kitna dena hai, kis waja se, aur kab**.
 
 ### Groups
 - Group banana (maslan "Ghar", "Umrah trip"): naam, currency (Rs., $, AED, SAR wagera).
-- Group ka naam badalna, group delete karna (sirf owner; bills samet sab delete ho jata hai).
+- Group ka naam badalna, group delete karna (sirf owner; bills samet sab delete ho jata hai). Har group ka apna **icon** (🏡 ✈️ 🍕 ...).
 - Ek banda kai groups mein ho sakta hai; ek group mein zyada se zyada 50 log.
-- Groups ki list mein har group par: kitne member, **"you owe" / "you are owed"**, aur naye changes ka count.
+- Groups ki list mein har group par: kitne member, **"you owe" / "you are owed"** (ya "Settled ✓"), aur naye changes ka count.
+- Split ke home par sab groups ka jor: kitna lena hai aur kitna dena, **har currency alag** (Rs. aur AED kabhi jame nahi hote). Wahin se kisi bhi group mein bill add.
 
 ### Members aur roles
 - Teen roles: **Owner** (ek hi), **Admin**, **Member**.
@@ -47,7 +48,8 @@ kitna dena hai, kis waja se, aur kab**.
   ke alag log).
 - Bill tab save hota hai jab saare totals match karein (payers ka total = bill, shares ka total = raqam);
   form wajah bata deta hai ke kya kam ya zyada hai.
-- Bill ki list din ke hisaab se, search ke sath; har bill par "you lent / you borrowed".
+- Bill ki list din ke hisaab se, search aur category filter ke sath; har bill par "you lent / you borrowed".
+- Form mein kai log paise dein ya exact raqam hon to ek bar foran dikhata hai "✓ Balanced" ya "Short by Rs. 500".
 - Bill kholne par: total, kis ne diya, har ek ka hissa, items, note, aur poori history.
 
 ### Balances aur payments
@@ -56,7 +58,7 @@ kitna dena hai, kis waja se, aur kab**.
 - Kisi banday par tap karo to **un dono ke beech ka poora khata**: kis bill se kitna barha, kis payment se
   kitna kam hua, ab kitna baqi hai.
 - **Settle up / Got paid**: jab paisa asal mein dia jaye to payment record karo; dono taraf balance kam.
-  Payment undo bhi ho sakti hai.
+  Payment us se zyada nahi ho sakti jitna asal mein dena hai. Payment undo bhi ho sakti hai.
 - "What everyone spent": har banday ne kitna diya aur us ka apna kharcha kitna bana.
 
 ### Activity aur notifications
@@ -72,6 +74,7 @@ kitna dena hai, kis waja se, aur kab**.
 - **Password mein eye icon**: login, register aur settings mein likha hua password dekh sakte hain.
 - **Refresh button**: sirf data dobara load karta hai, page nahi. Split ki screens har 30 second mein khud
   bhi naya data le leti hain.
+- Group ki screen par pehle **Overview**: latest bills, kis ne kis ko dena hai, aur Settle up.
 - Phone par neeche ki bar mein Split; baqi screens (Calendar, Statements, Tax Report, Settings, Log out)
   upar ke "More" menu mein.
 - Light/dark theme, phone aur computer dono par theek chalta hai.
@@ -135,6 +138,6 @@ kitna dena hai, kis waja se, aur kab**.
 
 ## 8. Kaise test hua
 
-10 hisaab ke unit tests, 119 API checks (permissions, links, roles, bills, payments, balances, activity),
+10 hisaab ke unit tests, 126 API checks (permissions, links, roles, bills, payments, balances, activity),
 dono projects ka typecheck aur build, aur browser mein poora flow (desktop aur phone size). Sab alag
 temporary database par; production ko nahi chhua.

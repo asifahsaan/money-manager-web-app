@@ -59,6 +59,13 @@ export class SplitSettlementsService {
     const amount = toMinor(dto.amount);
     const created = await this.prisma.$transaction(async (tx) => {
       const before = await this.ledger.pairs(tx, groupId);
+      // Money can only settle a debt that exists, and no more than it
+      const owed = this.ledger.owed(before, dto.fromMemberId, dto.toMemberId);
+      const [payer, payee] = [names.get(dto.fromMemberId), names.get(dto.toMemberId)];
+      if (owed <= 0) throw new BadRequestException(`${payer} doesn't owe ${payee} anything right now`);
+      if (amount > owed) {
+        throw new BadRequestException(`${payer} owes ${payee} ${money(owed, group.currency)}, so a payment can't be more than that`);
+      }
       const row = await tx.splitSettlement.create({
         data: {
           groupId,

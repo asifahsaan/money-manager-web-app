@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
@@ -8,30 +8,83 @@ import { useAuthStore } from '@/stores/auth.store';
 import { apiErrorMessage } from '@/lib/api-error';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
-import { CURRENCIES, MemberAvatar, RoleBadge, Sheet, fieldClass, labelClass } from './components/ui';
+import type { SplitGroupSummary } from '@/types/split';
+import { CURRENCIES, GROUP_ICONS, GroupAvatar, RoleBadge, Sheet, fieldClass, labelClass } from './components/ui';
 import { SPLIT_REFETCH_MS } from './constants';
 
+/** Totals kept apart by currency: Rs. and AED must never be added together. */
+function totalsByCurrency(groups: SplitGroupSummary[], key: 'owedToYou' | 'youOwe') {
+  const totals = new Map<string, number>();
+  for (const g of groups) {
+    const value = Number(g[key]);
+    if (value > 0) totals.set(g.currency, Math.round(((totals.get(g.currency) ?? 0) + value) * 100) / 100);
+  }
+  return [...totals.entries()];
+}
+
+function SummaryCard({ label, lines, tone, fallback }: { label: string; lines: [string, number][]; tone: string; fallback: string }) {
+  return (
+    <div className="card px-4 py-3.5">
+      <p className="text-xs font-medium text-ink-muted">{label}</p>
+      {lines.length === 0 ? (
+        <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink">{fallback}</p>
+      ) : (
+        lines.map(([currency, value]) => (
+          <p key={currency} className={cn('mt-1 text-xl font-semibold tabular-nums tracking-tight', tone)}>
+            {formatCurrency(value, currency)}
+          </p>
+        ))
+      )}
+    </div>
+  );
+}
+
 export function SplitGroupsPage() {
+  const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const { data: groups, isLoading } = useQuery({
     queryKey: ['split-groups'],
     queryFn: splitService.listGroups,
     refetchInterval: SPLIT_REFETCH_MS,
   });
 
+  const owed = useMemo(() => totalsByCurrency(groups ?? [], 'owedToYou'), [groups]);
+  const owe = useMemo(() => totalsByCurrency(groups ?? [], 'youOwe'), [groups]);
+
+  // One group: go straight to its bill form. Several: ask which one first.
+  const addBill = () => {
+    if (groups?.length === 1) navigate(`/split/${groups[0].id}?add=1`);
+    else setChoosing(true);
+  };
+
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4 lg:p-6">
-      <div className="flex items-center justify-between gap-3">
+    <div className="mx-auto max-w-3xl space-y-5 p-4 lg:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold tracking-tight text-ink">Your groups</h2>
+          <h2 className="text-lg font-semibold tracking-tight text-ink">Split</h2>
           <p className="text-sm text-ink-muted">Share bills with family or friends and see who owes whom.</p>
         </div>
         {!!groups?.length && (
-          <Button onClick={() => setCreating(true)} className="flex-shrink-0">
-            <Plus size={16} strokeWidth={2.5} /> New group
-          </Button>
+          <div className="flex gap-2">
+            <Button onClick={addBill}>
+              <Plus size={16} strokeWidth={2.5} /> Add bill
+            </Button>
+            <Button variant="secondary" onClick={() => setCreating(true)}>New group</Button>
+          </div>
         )}
       </div>
+
+      {!!groups?.length && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <SummaryCard label="You are owed" lines={owed} tone="text-income" fallback={formatCurrency(0, groups[0].currency)} />
+          <SummaryCard label="You owe" lines={owe} tone="text-expense" fallback={formatCurrency(0, groups[0].currency)} />
+          <div className="card col-span-2 px-4 py-3.5 sm:col-span-1">
+            <p className="text-xs font-medium text-ink-muted">Your groups</p>
+            <p className="mt-1 text-xl font-semibold tabular-nums tracking-tight text-ink">{groups.length}</p>
+          </div>
+        </div>
+      )}
 
       {isLoading && (
         <div className="space-y-3">
@@ -60,18 +113,15 @@ export function SplitGroupsPage() {
         <ul className="space-y-3">
           {groups.map((g) => (
             <li key={g.id}>
-              <Link
-                to={`/split/${g.id}`}
-                className="card flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:border-primary-300"
-              >
-                <MemberAvatar name={g.name} size={48} />
+              <Link to={`/split/${g.id}`} className="card flex items-center gap-3.5 px-4 py-3.5 transition-colors hover:border-primary-300">
+                <GroupAvatar name={g.name} icon={g.icon} />
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2">
                     <span className="truncate text-[15px] font-semibold text-ink">{g.name}</span>
                     <RoleBadge role={g.myRole} />
                   </span>
                   <span className="mt-0.5 block text-xs text-ink-muted">
-                    {g.memberCount} {g.memberCount === 1 ? 'member' : 'members'}
+                    {g.memberCount} {g.memberCount === 1 ? 'member' : 'members'} · {g.currency}
                     {g.unread > 0 && <span className="font-semibold text-primary-600"> · {g.unread} new</span>}
                   </span>
                 </span>
@@ -84,16 +134,39 @@ export function SplitGroupsPage() {
       )}
 
       {creating && <CreateGroupSheet onClose={() => setCreating(false)} />}
+      {choosing && groups && (
+        <Sheet title="Which group is this bill for?" onClose={() => setChoosing(false)}>
+          <ul className="-mx-2 space-y-1">
+            {groups.map((g) => (
+              <li key={g.id}>
+                <button
+                  onClick={() => navigate(`/split/${g.id}?add=1`)}
+                  className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left hover:bg-gray-100"
+                >
+                  <GroupAvatar name={g.name} icon={g.icon} size={40} />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink">{g.name}</span>
+                    <span className="block text-xs text-ink-muted">{g.memberCount} members · {g.currency}</span>
+                  </span>
+                  <ChevronRight size={16} className="text-gray-400" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </Sheet>
+      )}
     </div>
   );
 }
 
-/** The one number that matters on the list: what you owe, or what is owed to you. */
+/** The one number that matters on a group card, with a word saying which way it goes. */
 function GroupBalance({ youOwe, owedToYou, currency }: { youOwe: number; owedToYou: number; currency: string }) {
-  if (youOwe === 0 && owedToYou === 0) return <span className="flex-shrink-0 text-xs text-ink-muted">settled up</span>;
+  if (youOwe === 0 && owedToYou === 0) {
+    return <span className="flex-shrink-0 rounded-full bg-gray-100 px-2.5 py-1 text-[11px] font-semibold text-ink-muted">Settled ✓</span>;
+  }
   const lines = [
-    youOwe > 0 && { label: 'you owe', value: youOwe, tone: 'text-expense' },
-    owedToYou > 0 && { label: 'you are owed', value: owedToYou, tone: 'text-income' },
+    youOwe > 0 && { label: 'You owe', value: youOwe, tone: 'text-expense' },
+    owedToYou > 0 && { label: 'You are owed', value: owedToYou, tone: 'text-income' },
   ].filter((x): x is { label: string; value: number; tone: string } => !!x);
   return (
     <span className="flex-shrink-0 text-right">
@@ -112,11 +185,12 @@ function CreateGroupSheet({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient();
   const user = useAuthStore((s) => s.user);
   const [name, setName] = useState('');
+  const [icon, setIcon] = useState(GROUP_ICONS[0]);
   const [currency, setCurrency] = useState(user?.defaultCurrency ?? 'Rs.');
   const [displayName, setDisplayName] = useState(user?.name ?? '');
 
   const create = useMutation({
-    mutationFn: () => splitService.createGroup({ name: name.trim(), currency, displayName: displayName.trim() || undefined }),
+    mutationFn: () => splitService.createGroup({ name: name.trim(), currency, icon, displayName: displayName.trim() || undefined }),
     onSuccess: (group) => {
       void qc.invalidateQueries({ queryKey: ['split-groups'] });
       toast.success(`${group.name} created`);
@@ -163,6 +237,26 @@ function CreateGroupSheet({ onClose }: { onClose: () => void }) {
             placeholder="e.g. Ghar, Umrah trip"
             className={fieldClass}
           />
+        </div>
+        <div>
+          <p className={labelClass}>Icon</p>
+          <div className="flex flex-wrap gap-1.5">
+            {GROUP_ICONS.map((i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setIcon(i)}
+                aria-pressed={icon === i}
+                aria-label={`Icon ${i}`}
+                className={cn(
+                  'flex h-10 w-10 items-center justify-center rounded-xl border text-xl transition-colors',
+                  icon === i ? 'border-primary bg-primary-50' : 'border-line hover:bg-gray-100',
+                )}
+              >
+                {i}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="grid grid-cols-[1fr_7rem] gap-3">
           <div>

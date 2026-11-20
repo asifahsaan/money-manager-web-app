@@ -246,3 +246,10 @@ three each see 5,000 owed, one settles, and both sides show the reduced balance 
 - **Categories** are a fixed list: bills, groceries, food, rent, transport, shopping, health,
   travel, other.
 - **Tests** use Node's built-in runner (`npm run test:split`), not jest.
+- **Look and feel was refined from an interactive UI prototype (21 Nov 2026).** Taken: group banner
+  and icon, Overview tab, category filter, "Balanced" bar in the bill form, per-currency totals on the
+  Split home, "Add bill" from the home. Not taken: a second sidebar (Split stays one item in the
+  Money Manager sidebar, so nothing is split into two navigations), a separate Invitations page, and
+  cross-group Balances / Activity pages.
+- **A payment cannot be more than what the payer currently owes the payee**; paying someone who is
+  owed nothing is refused.

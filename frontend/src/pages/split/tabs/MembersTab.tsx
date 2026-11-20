@@ -78,7 +78,9 @@ export function MembersTab({ group }: { group: SplitGroupDetail }) {
       <section className="card">
         <div className="flex items-center justify-between gap-3 px-4 pb-2 pt-4 sm:px-5">
           <div>
-            <h3 className="text-sm font-semibold text-ink">Members</h3>
+            <h3 className="text-sm font-semibold text-ink">
+              Members <span className="font-normal text-ink-muted">· {group.members.length} of 50</span>
+            </h3>
             {notJoined > 0 && (
               <p className="text-xs text-ink-muted">
                 {notJoined} {notJoined === 1 ? 'person has' : 'people have'} not joined yet

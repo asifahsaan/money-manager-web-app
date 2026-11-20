@@ -228,12 +228,20 @@ Phase 2 — bills
 - [x] Nobody leaves or is removed with a balance; people who leave stay on old bills as former members
 - [x] Frontend: group screen with Bills / Balances / Activity / Members tabs, add/edit bill sheet, bill detail with history, settle-up sheet, pair ledger
 
+Design pass (from the interactive UI prototype, `Split_Module_Interactive_Prototype.html`)
+- [x] Kept the single Money Manager sidebar: Split is one item in it, no second sidebar (decided 21 Nov 2026)
+- [x] Group banner with icon (new column `split_groups.icon`, migration `20261121000000_split_group_icon`, fixed list of 9 emojis), Overview tab (latest bills, who owes whom, Settle up / Invite), category filter on bills
+- [x] Split home: "You are owed" / "You owe" totals kept apart by currency (the prototype added Rs. and AED together), Add bill from the home with a group chooser
+- [x] Live "✓ Balanced / Short by" bar under paid amounts and exact shares
+- [x] A payment cannot exceed what is owed: checked in the sheet and on the server
+- [x] Not taken from the prototype: second sidebar, separate Invitations page, cross-group Balances and Activity pages (a global activity feed would need a new endpoint), 9–10px text
+
 Access rule: every split request is checked against group membership; the module imports no finance module and creates nothing in a member's personal account.
 
-Checked: backend and frontend typecheck and build; 10 arithmetic tests; 119 API checks (55 groups + 64 bills) and a browser run-through on desktop and phone size, all against a throwaway local Postgres. Production was not touched.
+Checked: backend and frontend typecheck and build; 10 arithmetic tests; 126 API checks (55 groups + 71 bills) and a browser run-through on desktop and phone size, all against a throwaway local Postgres. Production was not touched.
 
 Before this reaches users:
-- Merge and push; Render applies both migrations on deploy.
+- Merge and push; Render applies the three split migrations on deploy.
 - Then add the nine split tables to `backend/scripts/lib/tables.ts` (parents first: groups, members, invites, expenses, items, payers, shares, settlements, activity) and re-run `npm run mirror:setup`. Doing it before production has the tables makes the nightly mirror sync fail.
 - Rebuild the Android APK if the app should have Split.
 - `npm run lint` cannot run in either project: ESLint is not installed.

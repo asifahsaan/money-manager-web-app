@@ -73,6 +73,22 @@ function PeopleChips({ people, selected, onToggle }: { people: SplitMember[]; se
   );
 }
 
+/** "Paid Rs. 4,000 · Short by Rs. 1,000": says at once whether the amounts add up. */
+function BalanceBar({ label, have, total, currency }: { label: string; have: number; total: number; currency: string }) {
+  if (!(total > 0)) return null;
+  const diff = paisa(have) - paisa(total);
+  return (
+    <div className="mt-2.5 flex items-center justify-between gap-3 rounded-lg bg-canvas px-3 py-2 text-xs">
+      <span className="text-ink-muted">
+        {label} <b className="tabular-nums text-ink">{formatCurrency(have, currency)}</b>
+      </span>
+      <span className={cn('font-semibold', diff === 0 ? 'text-income' : 'text-expense')}>
+        {diff === 0 ? '✓ Balanced' : diff < 0 ? `Short by ${formatCurrency(-diff / 100, currency)}` : `Over by ${formatCurrency(diff / 100, currency)}`}
+      </span>
+    </div>
+  );
+}
+
 const toggle = (list: number[], id: number) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id]);
 
 /**
@@ -283,7 +299,7 @@ export function BillSheet({ group, expense, onClose }: { group: SplitGroupDetail
         </div>
       </Step>
 
-      <Step n={2} title="Who paid?" hint={multiPayer && total > 0 ? `${formatCurrency(paidTotal, currency)} of ${formatCurrency(total, currency)}` : undefined}>
+      <Step n={2} title="Who paid?">
         {!multiPayer ? (
           <PeopleChips people={people} selected={[payerId]} onToggle={setPayerId} />
         ) : (
@@ -296,6 +312,7 @@ export function BillSheet({ group, expense, onClose }: { group: SplitGroupDetail
             ))}
           </div>
         )}
+        {multiPayer && <BalanceBar label="Paid" have={paidTotal} total={total} currency={currency} />}
         <button type="button" onClick={() => setMultiPayer((v) => !v)} className="mt-2.5 text-xs font-semibold text-primary-600 hover:underline">
           {multiPayer ? 'Only one person paid' : 'More than one person paid'}
         </button>
@@ -305,11 +322,7 @@ export function BillSheet({ group, expense, onClose }: { group: SplitGroupDetail
         <Step
           n={3}
           title="How is it split?"
-          hint={
-            splitMode === 'EQUAL'
-              ? each > 0 ? `${formatCurrency(Math.round(each * 100) / 100, currency)} each` : undefined
-              : total > 0 ? `${formatCurrency(exactTotal, currency)} of ${formatCurrency(total, currency)}` : undefined
-          }
+          hint={splitMode === 'EQUAL' && each > 0 ? `${formatCurrency(Math.round(each * 100) / 100, currency)} each` : undefined}
         >
           <div className="space-y-3">
             <Segmented value={splitMode} onChange={setSplitMode} options={[['EQUAL', 'Equally'], ['EXACT', 'Exact amounts']]} />
@@ -330,6 +343,7 @@ export function BillSheet({ group, expense, onClose }: { group: SplitGroupDetail
                 ))}
               </div>
             )}
+            {splitMode === 'EXACT' && <BalanceBar label="Allocated" have={exactTotal} total={total} currency={currency} />}
           </div>
         </Step>
       )}

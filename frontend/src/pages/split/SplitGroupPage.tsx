@@ -1,14 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { ArrowLeft, Pencil } from 'lucide-react';
+import { ArrowLeft, Pencil, Plus } from 'lucide-react';
 import { splitService } from '@/services/split.service';
 import { cn, formatCurrency } from '@/lib/utils';
 import type { SplitExpense } from '@/types/split';
-import { MemberAvatar, RoleBadge } from './components/ui';
 import { BillSheet } from './components/BillSheet';
 import { BillDetailSheet, PairSheet, SettleSheet } from './components/sheets';
+import { OverviewTab } from './tabs/OverviewTab';
 import { BillsTab } from './tabs/BillsTab';
 import { BalancesTab } from './tabs/BalancesTab';
 import { ActivityTab } from './tabs/ActivityTab';
@@ -17,6 +17,7 @@ import { SPLIT_REFETCH_MS } from './constants';
 import { invalidateGroup } from './lib';
 
 const TABS = [
+  ['overview', 'Overview'],
   ['bills', 'Bills'],
   ['balances', 'Balances'],
   ['activity', 'Activity'],
@@ -33,11 +34,14 @@ type Open =
   | { kind: 'settle'; from?: number; to?: number; amount?: number }
   | { kind: 'rename' };
 
+// Fixed colours: palette shades flip to light tints in dark mode, and this banner is white-on-colour in both
+const HERO = 'linear-gradient(135deg, #4f46e5 0%, #4338ca 50%, #5b21b6 100%)';
+
 export function SplitGroupPage() {
   const groupId = Number(useParams().groupId);
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
-  const tab: Tab = TABS.find(([key]) => key === params.get('tab'))?.[0] ?? 'bills';
+  const tab: Tab = TABS.find(([key]) => key === params.get('tab'))?.[0] ?? 'overview';
   const [open, setOpen] = useState<Open | null>(null);
   const valid = Number.isInteger(groupId);
 
@@ -63,9 +67,21 @@ export function SplitGroupPage() {
     refetchInterval: SPLIT_REFETCH_MS,
   });
 
+  // Arriving from "Add bill" on the Split home: open the form straight away
+  const wantsAdd = params.get('add') === '1';
+  useEffect(() => {
+    if (!ready || !wantsAdd) return;
+    setOpen({ kind: 'add' });
+    const next = new URLSearchParams(params);
+    next.delete('add');
+    setParams(next, { replace: true });
+  }, [ready, wantsAdd, params, setParams]);
+
+  const goTab = (key: Tab) => setParams(key === 'overview' ? {} : { tab: key }, { replace: true });
+
   if (!valid || (isAxiosError(error) && error.response?.status === 404)) {
     return (
-      <div className="mx-auto max-w-2xl p-4 lg:p-6">
+      <div className="mx-auto max-w-3xl p-4 lg:p-6">
         <div className="card px-6 py-12 text-center">
           <h2 className="text-base font-semibold text-ink">This group isn't available</h2>
           <p className="mt-1 text-sm text-ink-muted">It may have been deleted, or you are no longer a member.</p>
@@ -77,7 +93,7 @@ export function SplitGroupPage() {
 
   if (isLoading || !group) {
     return (
-      <div className="mx-auto max-w-2xl space-y-4 p-4 lg:p-6">
+      <div className="mx-auto max-w-3xl space-y-4 p-4 lg:p-6">
         <div className="skeleton h-24 rounded-2xl" />
         <div className="skeleton h-64 rounded-2xl" />
       </div>
@@ -93,63 +109,74 @@ export function SplitGroupPage() {
     { label: 'You are owed', value: owedToYou, tone: owedToYou > 0 ? 'text-income' : 'text-ink' },
     { label: 'Your share of bills', value: Number(balances?.me.share ?? 0), tone: 'text-ink' },
   ];
+  const roleWord = group.myRole === 'OWNER' ? 'Owner' : group.myRole === 'ADMIN' ? 'Admin' : 'Member';
 
   return (
-    <div className="mx-auto max-w-2xl space-y-4 p-4 lg:p-6">
+    <div className="mx-auto max-w-3xl space-y-4 p-4 lg:p-6">
       <Link to="/split" className="inline-flex items-center gap-1.5 text-sm font-medium text-ink-muted hover:text-ink">
         <ArrowLeft size={16} /> All groups
       </Link>
 
-      <section className="card">
-        <div className="flex items-center gap-4 px-4 pt-4 sm:px-5">
-          <MemberAvatar name={group.name} size={48} />
+      <section className="overflow-hidden rounded-2xl text-white shadow-sm" style={{ background: HERO }}>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-6 sm:py-5">
+          <span aria-hidden className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-2xl bg-white/15 text-2xl font-semibold">
+            {group.icon ?? group.name.slice(0, 1).toUpperCase()}
+          </span>
           <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-2">
-              <h2 className="truncate text-lg font-semibold tracking-tight text-ink">{group.name}</h2>
-              <RoleBadge role={group.myRole} />
-            </div>
-            <p className="mt-0.5 text-sm text-ink-muted">
-              {group.members.length} {group.members.length === 1 ? 'member' : 'members'} · {currency}
+            <h2 className="truncate text-lg font-semibold tracking-tight">{group.name}</h2>
+            <p className="mt-0.5 text-xs text-white/75">
+              {roleWord} · {group.members.length} {group.members.length === 1 ? 'member' : 'members'} · {currency}
             </p>
           </div>
-          {isAdmin && (
+          <div className="flex flex-shrink-0 items-center gap-2">
+            {isAdmin && (
+              <button
+                onClick={() => setOpen({ kind: 'rename' })}
+                aria-label="Rename group"
+                title="Rename group"
+                className="flex h-9 w-9 items-center justify-center rounded-lg text-white/80 hover:bg-white/15 hover:text-white"
+              >
+                <Pencil size={16} />
+              </button>
+            )}
             <button
-              onClick={() => setOpen({ kind: 'rename' })}
-              aria-label="Rename group"
-              title="Rename group"
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg text-ink-muted hover:bg-gray-100 hover:text-ink"
+              onClick={() => setOpen({ kind: 'add' })}
+              // Inline: the dark theme repaints every `bg-white` class, and this button must stay white on the banner
+              style={{ backgroundColor: '#ffffff' }}
+              className="flex h-9 items-center gap-1.5 rounded-lg px-3.5 text-sm font-semibold text-indigo-700 shadow-sm hover:opacity-90"
             >
-              <Pencil size={16} />
+              <Plus size={16} strokeWidth={2.5} /> Add bill
             </button>
-          )}
+          </div>
         </div>
-        <dl className="mt-4 grid grid-cols-3 divide-x divide-line border-t border-line">
-          {stats.map((s) => (
-            <div key={s.label} className="px-3 py-3 text-center sm:px-4">
-              <dt className="text-[11px] font-medium text-ink-muted sm:text-xs">{s.label}</dt>
-              <dd className={cn('mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base', s.tone)}>
-                {balances ? formatCurrency(s.value, currency) : '…'}
-              </dd>
-            </div>
-          ))}
-        </dl>
       </section>
 
-      <div role="tablist" aria-label="Group sections" className="grid grid-cols-4 gap-1 rounded-xl bg-gray-100 p-1">
+      <dl className="card grid grid-cols-3 divide-x divide-line">
+        {stats.map((s) => (
+          <div key={s.label} className="px-3 py-3 text-center sm:px-4">
+            <dt className="text-[11px] font-medium text-ink-muted sm:text-xs">{s.label}</dt>
+            <dd className={cn('mt-0.5 truncate text-sm font-semibold tabular-nums sm:text-base', s.tone)}>
+              {balances ? formatCurrency(s.value, currency) : '…'}
+            </dd>
+          </div>
+        ))}
+      </dl>
+
+      <div role="tablist" aria-label="Group sections" className="grid grid-cols-5 gap-1 rounded-xl bg-gray-100 p-1">
         {TABS.map(([key, label]) => (
           <button
             key={key}
             role="tab"
             aria-selected={tab === key}
-            onClick={() => setParams(key === 'bills' ? {} : { tab: key }, { replace: true })}
+            onClick={() => goTab(key)}
             className={cn(
-              'relative h-9 rounded-lg text-xs font-semibold transition-colors sm:text-sm',
+              'relative h-9 rounded-lg px-0.5 text-[11px] font-semibold transition-colors sm:text-sm',
               tab === key ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink',
             )}
           >
             {label}
             {key === 'activity' && group.unread > 0 && tab !== 'activity' && (
-              <span className="ml-1 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-expense px-1 align-middle text-[10px] font-bold text-white">
+              <span className="absolute -right-0.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-expense px-1 text-[10px] font-bold text-white">
                 {group.unread > 99 ? '99+' : group.unread}
               </span>
             )}
@@ -157,6 +184,19 @@ export function SplitGroupPage() {
         ))}
       </div>
 
+      {tab === 'overview' && (
+        <OverviewTab
+          group={group}
+          bills={bills}
+          balances={balances}
+          onAdd={() => setOpen({ kind: 'add' })}
+          onOpenBill={(expenseId) => setOpen({ kind: 'bill', expenseId })}
+          onPair={(a, b) => setOpen({ kind: 'pair', a, b })}
+          onSettle={() => setOpen({ kind: 'settle' })}
+          onSeeAll={goTab}
+          onInvite={() => goTab('members')}
+        />
+      )}
       {tab === 'bills' && (
         <BillsTab group={group} bills={bills} loading={billsLoading} onAdd={() => setOpen({ kind: 'add' })} onOpen={(expenseId) => setOpen({ kind: 'bill', expenseId })} />
       )}

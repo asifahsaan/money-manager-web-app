@@ -7,6 +7,8 @@ export interface SplitGroupSummary {
   name: string;
   currency: string;
   color: string | null;
+  /** One emoji from a short fixed list; null = show the initials instead */
+  icon: string | null;
   archived: boolean;
   createdAt: string;
   myRole: SplitRole;

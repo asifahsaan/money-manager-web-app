@@ -5,6 +5,9 @@ const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? val
 
 export const SPLIT_ROLES = ['OWNER', 'ADMIN', 'MEMBER'] as const;
 
+/** The icons a group can wear. A fixed list keeps arbitrary text out of the column. */
+export const GROUP_ICONS = ['🏡', '✈️', '🍕', '🛍️', '🎉', '💼', '🏖️', '🚗', '🎓'];
+
 export class CreateSplitGroupDto {
   @Transform(trim)
   @IsString()
@@ -23,6 +26,10 @@ export class CreateSplitGroupDto {
   @IsString()
   @MaxLength(20)
   color?: string;
+
+  @IsOptional()
+  @IsIn(GROUP_ICONS)
+  icon?: string;
 
   /** The creator's name inside this group; defaults to their account name */
   @Transform(trim)
@@ -52,6 +59,10 @@ export class UpdateSplitGroupDto {
   @IsString()
   @MaxLength(20)
   color?: string;
+
+  @IsOptional()
+  @IsIn(GROUP_ICONS)
+  icon?: string;
 
   @IsOptional()
   @IsBoolean()

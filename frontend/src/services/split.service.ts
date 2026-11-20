@@ -14,10 +14,10 @@ export const splitService = {
   async getGroup(groupId: number) {
     return data(await apiClient.get<ApiResponse<SplitGroupDetail>>(`/split/groups/${groupId}`));
   },
-  async createGroup(body: { name: string; currency?: string; displayName?: string }) {
+  async createGroup(body: { name: string; currency?: string; icon?: string; displayName?: string }) {
     return data(await apiClient.post<ApiResponse<SplitGroupDetail>>('/split/groups', body));
   },
-  async updateGroup(groupId: number, body: { name?: string; currency?: string; archived?: boolean }) {
+  async updateGroup(groupId: number, body: { name?: string; currency?: string; icon?: string; archived?: boolean }) {
     return data(await apiClient.patch<ApiResponse<SplitGroupDetail>>(`/split/groups/${groupId}`, body));
   },
   async deleteGroup(groupId: number) {

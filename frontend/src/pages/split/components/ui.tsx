@@ -38,6 +38,22 @@ export function MemberAvatar({ name, me = false, pending = false, size = 40 }: {
   );
 }
 
+export const GROUP_ICONS = ['🏡', '✈️', '🍕', '🛍️', '🎉', '💼', '🏖️', '🚗', '🎓'];
+
+/** A group's emoji on a soft tile, or its initials when it has none. */
+export function GroupAvatar({ name, icon, size = 48 }: { name: string; icon: string | null; size?: number }) {
+  if (!icon) return <MemberAvatar name={name} size={size} />;
+  return (
+    <span
+      aria-hidden
+      style={{ width: size, height: size, fontSize: size * 0.5 }}
+      className="flex flex-shrink-0 items-center justify-center rounded-2xl bg-primary-50"
+    >
+      {icon}
+    </span>
+  );
+}
+
 export function RoleBadge({ role }: { role: SplitRole }) {
   if (role === 'MEMBER') return null;
   return (

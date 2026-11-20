@@ -61,6 +61,7 @@ export class SplitGroupsService {
           name: group.name,
           currency: group.currency,
           color: group.color,
+          icon: group.icon,
           archived: group.archived,
           createdAt: group.createdAt,
           myRole: role,
@@ -83,6 +84,7 @@ export class SplitGroupsService {
           name: dto.name,
           currency: dto.currency ?? user.defaultCurrency,
           color: dto.color ?? null,
+          icon: dto.icon ?? null,
           createdByUserId: userId,
         },
       });
@@ -116,6 +118,7 @@ export class SplitGroupsService {
       name: group.name,
       currency: group.currency,
       color: group.color,
+      icon: group.icon,
       archived: group.archived,
       createdAt: group.createdAt,
       myRole: me.role,
@@ -135,6 +138,7 @@ export class SplitGroupsService {
         ...(dto.name !== undefined && { name: dto.name }),
         ...(dto.currency !== undefined && { currency: dto.currency }),
         ...(dto.color !== undefined && { color: dto.color || null }),
+        ...(dto.icon !== undefined && { icon: dto.icon }),
         ...(dto.archived !== undefined && { archived: dto.archived }),
       },
     });

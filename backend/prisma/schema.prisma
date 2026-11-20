@@ -524,6 +524,7 @@ model SplitGroup {
   name            String   @db.VarChar(100)
   currency        String   @default("Rs.") @db.VarChar(10)
   color           String?  @db.VarChar(20)
+  icon            String?  @db.VarChar(10)
   createdByUserId Int?
   createdBy       User?    @relation("SplitGroupCreator", fields: [createdByUserId], references: [id], onDelete: SetNull)
   archived        Boolean  @default(false)

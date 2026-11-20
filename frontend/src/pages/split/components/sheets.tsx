@@ -7,7 +7,7 @@ import { apiErrorMessage } from '@/lib/api-error';
 import { cn, formatCurrency } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import type { SplitExpense, SplitGroupDetail, SplitHistoryEntry } from '@/types/split';
-import { categoryOf, dayLabel, invalidateGroup, parseAmount, stampLabel, timeLabel, todayLocal, useMembers } from '../lib';
+import { categoryOf, dayLabel, invalidateGroup, paisa, parseAmount, stampLabel, timeLabel, todayLocal, useMembers } from '../lib';
 import { Sheet, fieldClass, labelClass } from './ui';
 
 /** "⚡ how this moved the balances", one line per pair of people. */
@@ -171,7 +171,7 @@ export function BillDetailSheet({ group, expenseId, onEdit, onClose }: {
   );
 }
 
-/** Record money one person actually gave another. */
+/** Record money one person actually gave another. It can settle what is owed, but not more than that. */
 export function SettleSheet({ group, from, to, amount, onClose }: {
   group: SplitGroupDetail;
   from?: number;
@@ -181,13 +181,31 @@ export function SettleSheet({ group, from, to, amount, onClose }: {
   onClose: () => void;
 }) {
   const qc = useQueryClient();
+  const { plainName } = useMembers(group);
   const isAdmin = group.myRole !== 'MEMBER';
   const people = [...group.members, ...group.formerMembers];
+  const { data: balances } = useQuery({
+    queryKey: ['split-balances', group.id],
+    queryFn: () => splitService.getBalances(group.id),
+  });
   const [fromId, setFromId] = useState<number | ''>(from ?? group.myMemberId);
   const [toId, setToId] = useState<number | ''>(to ?? '');
   const [value, setValue] = useState(amount ? String(amount) : '');
   const [date, setDate] = useState(todayLocal());
   const [note, setNote] = useState('');
+
+  const currency = group.currency;
+  const owedBetween = (f: number | '', t: number | '') =>
+    f && t && balances ? Number(balances.debts.find((d) => d.fromMemberId === f && d.toMemberId === t)?.amount ?? 0) : 0;
+  const owed = owedBetween(fromId, toId);
+
+  // Choosing a different pair offers what that pair actually owes
+  const choose = (f: number | '', t: number | '') => {
+    setFromId(f);
+    setToId(t);
+    const next = owedBetween(f, t);
+    if (next > 0) setValue(String(next));
+  };
 
   const sum = parseAmount(value);
   const mine = fromId === group.myMemberId || toId === group.myMemberId;
@@ -197,8 +215,14 @@ export function SettleSheet({ group, from, to, amount, onClose }: {
     ? 'Choose two different people.'
     : !mine && !isAdmin
     ? 'You can only record a payment you made or received.'
+    : !balances
+    ? 'Checking what is owed…'
+    : owed <= 0
+    ? `${plainName(fromId)} doesn't owe ${plainName(toId)} anything right now.`
     : !(sum > 0)
     ? 'Enter the amount.'
+    : paisa(sum) > paisa(owed)
+    ? `That is more than the ${formatCurrency(owed, currency)} owed.`
     : null;
 
   const save = useMutation({
@@ -219,7 +243,7 @@ export function SettleSheet({ group, from, to, amount, onClose }: {
   return (
     <Sheet
       title="Record a payment"
-      subtitle="Use this when money actually changed hands."
+      subtitle="Use this when money actually changed hands. The app does not move any money."
       onClose={onClose}
       busy={save.isPending}
       footer={
@@ -235,7 +259,7 @@ export function SettleSheet({ group, from, to, amount, onClose }: {
       <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
         <div>
           <label htmlFor="settle-from" className={labelClass}>Paid by</label>
-          <select id="settle-from" value={fromId} onChange={(e) => setFromId(e.target.value ? Number(e.target.value) : '')} className={fieldClass}>
+          <select id="settle-from" value={fromId} onChange={(e) => choose(e.target.value ? Number(e.target.value) : '', toId)} className={fieldClass}>
             <option value="">Choose…</option>
             {options}
           </select>
@@ -243,15 +267,20 @@ export function SettleSheet({ group, from, to, amount, onClose }: {
         <ArrowRight size={16} className="mb-3.5 text-ink-muted" />
         <div>
           <label htmlFor="settle-to" className={labelClass}>Paid to</label>
-          <select id="settle-to" value={toId} onChange={(e) => setToId(e.target.value ? Number(e.target.value) : '')} className={fieldClass}>
+          <select id="settle-to" value={toId} onChange={(e) => choose(fromId, e.target.value ? Number(e.target.value) : '')} className={fieldClass}>
             <option value="">Choose…</option>
             {options}
           </select>
         </div>
       </div>
+      {owed > 0 && (
+        <p className="rounded-lg bg-primary-50 px-3 py-2 text-xs text-primary-700">
+          {plainName(Number(fromId))} currently owes {plainName(Number(toId))} <b className="tabular-nums">{formatCurrency(owed, currency)}</b>.
+        </p>
+      )}
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="settle-amount" className={labelClass}>Amount ({group.currency})</label>
+          <label htmlFor="settle-amount" className={labelClass}>Amount ({currency})</label>
           <input id="settle-amount" type="number" inputMode="decimal" min="0" step="0.01" autoFocus value={value} onChange={(e) => setValue(e.target.value)} placeholder="0" className={cn(fieldClass, 'text-base font-semibold tabular-nums')} />
         </div>
         <div>

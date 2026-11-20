@@ -80,6 +80,12 @@ export class SplitLedgerService {
     return lines.length ? lines.join('\n') : null;
   }
 
+  /** What `from` currently owes `to`; zero or less means nothing. */
+  owed(pairs: Map<string, Minor>, from: number, to: number): Minor {
+    const value = pairs.get(from < to ? `${from}|${to}` : `${to}|${from}`) ?? 0;
+    return from < to ? value : -value;
+  }
+
   /** What one member owes in total and is owed in total, across their pairs. */
   position(pairs: Map<string, Minor>, memberId: number): { youOwe: Minor; owedToYou: Minor } {
     let youOwe = 0;
