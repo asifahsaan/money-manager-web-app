@@ -31,3 +31,5 @@ Thumbs.db
 
 .claude/
 .vscode/
+# Local demo database and its files (demo-local/)
+demo-local/data/

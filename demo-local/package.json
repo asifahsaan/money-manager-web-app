@@ -1,0 +1,14 @@
+{
+  "name": "money-manager-demo-local",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Runs Money Manager with invented demo data entirely on this PC (own database, nothing real).",
+  "type": "module",
+  "scripts": {
+    "start": "node start.mjs",
+    "reset": "node reset.mjs"
+  },
+  "dependencies": {
+    "embedded-postgres": "^18.6.0-beta.19"
+  }
+}

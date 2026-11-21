@@ -8,8 +8,31 @@ against the real application.
 
 The demo needs its **own empty backend and database**. Two ways:
 
-1. **On your PC (for a screen share or a recording).** Point a backend at a throwaway local database,
-   then run:
+1. **On your PC, with one command (the easy way for a meeting or a screen share).**
+   `demo-local/` starts everything the demo needs on your own computer: its **own small database** (kept
+   in `demo-local/data`), the backend and the website. Your real database is never used: the backend there is
+   given the demo database's address directly, whatever `backend/.env` says.
+
+   ```bash
+   cd demo-local
+   npm install        # only the first time
+   npm start
+   ```
+
+   The first start fills the demo data (about 3 minutes). It then opens the website at
+   `http://localhost:5173` and prints the login:
+
+   - Email `adeel.rauf@example.com`, password `Demo@2026` (set `DEMO_PASSWORD` before `npm start` to choose another).
+   - Press **Ctrl+C** in that window to stop it. The data stays, so the next `npm start` is quick.
+   - `npm run reset` (after stopping) throws the demo data away, so the next start builds it again with
+     fresh dates. Do this a day or two before an important meeting, because the Activity Log shows the
+     day the data was created.
+
+   It uses ports 3001 (backend), 5173 (website) and 54330 (database). **Stop your normal `npm run dev`
+   backend and website first**, or it will tell you the port is busy. Use it for the demo only: do not
+   put real data in it.
+
+   If you prefer to point a backend you already run at an empty local database yourself:
 
    ```bash
    cd backend
