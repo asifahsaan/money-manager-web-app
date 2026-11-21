@@ -246,6 +246,11 @@ Before this reaches users:
 - Rebuild the Android APK if the app should have Split.
 - `npm run lint` cannot run in either project: ESLint is not installed.
 
+Demo data (21 Nov 2026): `backend/scripts/demo/seed-demo.mjs` (`npm run demo:seed`) fills an EMPTY demo backend, through the
+app's own API, with an invented person and family: 8 wallets, ~180 transactions, receipts, budgets, goals, debts,
+recurring items, a second dollar account, and four Split groups. It refuses the real production host and non-local hosts
+without `--allow-remote`. How to use it and what it covers: `docs/DEMO_DATA.md`.
+
 Not built (see the plan): link to the personal ledger (Phase 3), recurring bills and push notifications (Phase 4), percentage splits, an owner override for removing a member who still has a balance.
 
 ---
