@@ -16,8 +16,8 @@ The demo needs its **own empty backend and database**. Two ways:
    npm run demo:seed -- --api http://localhost:3001/api
    ```
 
-2. **A separate demo deployment** (so clients can try it themselves): create a second Neon database
-   and a second Render service for it, and a second Vercel deployment pointing at that service. Then:
+2. **A separate demo deployment**, so clients can open it and try it themselves. Follow
+   "[Setting up a separate demo deployment](#setting-up-a-separate-demo-deployment)" below, then run:
 
    ```bash
    npm run demo:seed -- --api https://YOUR-DEMO-BACKEND.onrender.com/api --allow-remote
@@ -39,6 +39,92 @@ balance, debt and activity entry is produced by the app's real rules.
 - Dates are relative to the day you run it, so the data always looks current: four months of history up to today.
 - The **Activity Log** (and Split's activity) stamps everything with the moment the demo was created, because it
   records when something was added, not the date of the bill. Run the seed shortly before a demo.
+
+## Setting up a separate demo deployment
+
+The demo is a **second copy of the whole app**, with its own database, backend and website. It shares
+nothing with the real one, so no client can ever reach real data. Everything fits the free plans, with the
+same limits as the real app (the free backend sleeps when idle, so the first open takes up to a minute).
+
+**The one rule that matters:** the demo database must be a brand-new empty database. In Neon, a *branch*
+of your real project **copies the real data**. Make a new *project* instead.
+
+### 1. A new empty database (Neon)
+
+1. In Neon, create a **new project** (for example `money-manager-demo`). Not a branch of the real one.
+2. Copy its connection string (the one that starts with `postgresql://` and ends with `?sslmode=require`).
+   You will paste it only into the demo backend in step 2.
+3. Check that it is really empty and really the demo: in Neon's SQL editor for *this* project, run
+   `select count(*) from information_schema.tables where table_schema = 'public';` and expect `0`.
+
+### 2. A second backend (Render)
+
+1. In Render choose **New → Web Service** and connect the same GitHub repository.
+2. Name it for example `money-manager-demo-backend`. Root directory `backend`. Runtime Node. Plan Free.
+3. Build command: `npm install --include=dev && npx prisma generate && npm run build && npx prisma migrate deploy`
+   Start command: `node dist/main`  (these are the same as in `render.yaml`; the build also creates the tables).
+4. Environment variables:
+
+   | Name | Value |
+   |---|---|
+   | `NODE_ENV` | `production` |
+   | `DATABASE_URL` | the connection string of the **demo** Neon project from step 1 |
+   | `JWT_SECRET` | a new random value of 32+ characters, **different from the real app's** |
+   | `FRONTEND_URL` | the demo website's address from step 3 (add it after step 3, then redeploy) |
+
+5. After it deploys, open `https://YOUR-DEMO-BACKEND.onrender.com/api/auth/me` in a browser. Seeing a
+   "401 Unauthorized" message means it is running.
+
+### 3. A second website (Vercel)
+
+1. In Vercel choose **Add New → Project**, import the same repository, and set **Root Directory** to `frontend`.
+2. Name it for example `money-manager-demo`.
+3. Environment variable: `VITE_API_URL` = `https://YOUR-DEMO-BACKEND.onrender.com/api`
+   (a value set in Vercel overrides the one in `frontend/.env.production`, which points at the real backend).
+4. Deploy. Copy the website's address, put it into the backend's `FRONTEND_URL` (step 2.4), and let Render redeploy.
+5. Open the demo website and confirm the login page appears. **Do not log in or register yet.**
+
+### 4. Fill it with the demo data
+
+1. Open the demo backend address from step 2.5 once, so the free backend wakes up.
+2. On your PC, in the `backend` folder:
+
+   ```bash
+   npm run demo:seed -- --api https://YOUR-DEMO-BACKEND.onrender.com/api --allow-remote --password "ChooseSomethingEasy1"
+   ```
+
+   Choose the password you want clients to type. If the run stops with an error about the server being
+   slow, wait a minute and run the same command again (the script stops safely if nothing was created
+   yet; if it stopped half-way, delete the demo Neon project's data by making a new project, see below).
+3. When it prints "Done", open the demo website and log in as `adeel.rauf@example.com`.
+4. Click through once before the meeting: Overview, Wallets & Plans, Split.
+
+### Giving it to a client
+
+- Send the demo website's address, the email `adeel.rauf@example.com` and the password you chose.
+  To show Split from another person's side, also give `danish.rauf@example.com` (same password).
+- Anyone with the address can also create their own account on it, like on the real app. That is fine:
+  it holds nothing real.
+- Do **not** log in to the demo with your real email, and do not add real people or real numbers to it.
+
+### Starting the demo again from scratch
+
+The seed refuses to run twice on the same database, so to reset: create a **new empty Neon project**,
+put its connection string into the demo backend's `DATABASE_URL`, let Render redeploy, and run the seed
+again. (The API also allows only 5 new sign-ups an hour from one address, so a second run within the hour
+needs the backend restarted first.) Delete the old demo project afterwards.
+
+### Taking the demo down
+
+Delete the demo Vercel project, the demo Render service and the demo Neon project. The real app is untouched.
+
+### Before you run the seed: three checks
+
+1. The address after `--api` is the **demo** backend (its name contains "demo"), not the real one.
+2. The demo backend's `DATABASE_URL` is the new demo Neon project (step 1.2).
+3. `select count(*) from users;` in the demo Neon project returns `0`.
+
+The seed also refuses the real backend's address on its own, but checks 2 and 3 are yours to make.
 
 ## Who is in it
 
