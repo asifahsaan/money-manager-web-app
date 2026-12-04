@@ -17,6 +17,7 @@ import { MobileMenu } from '@/components/shared/MobileMenu';
 import { loadHomePreference } from '@/lib/home';
 import { pageTitle } from '@/components/shared/navigation';
 import { TransactionModal } from '@/pages/transactions/components/TransactionModal';
+import { CapturedPaymentsBanner } from '@/components/capture/CapturedPaymentsBanner';
 import { PageLoader } from '@/components/ui/LoadingSpinner';
 import { useAutoRecurring } from '@/lib/use-auto-recurring';
 import { useConnectionProblem, useConnectionWatcher, usePageDataMissing } from '@/lib/use-connection';
@@ -155,6 +156,7 @@ export function DashboardLayout() {
         )}
 
         {problem && !showError && <ConnectionBanner problem={problem} onRetry={refresh} />}
+        {activeAccountId && !inSplit && <CapturedPaymentsBanner accountId={activeAccountId} currency={currency} />}
 
         <main className="flex-1 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-0">
           {showError && <ConnectionErrorScreen problem={problem} onRetry={refresh} />}

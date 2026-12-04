@@ -15,6 +15,17 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.19.0',
+    date: '2026-12-05',
+    title: 'Payments that record themselves',
+    changes: [
+      { kind: 'new', text: 'Android app: payments from Google Wallet, JazzCash, Easypaisa and bank notifications show up as "detected payments" for you to confirm with one tap.' },
+      { kind: 'new', text: 'The app remembers which wallet each app uses and which category each shop gets, so the next one is filled in for you.' },
+      { kind: 'new', text: 'Warns when a detected payment looks like one you already added by hand.' },
+      { kind: 'security', text: 'Notifications stay on your phone; only the payments you save are sent. Turn it on or off in Settings → Auto-capture payments.' },
+    ],
+  },
+  {
     version: '1.18.0',
     date: '2026-11-17',
     title: 'Split bills with family and friends',

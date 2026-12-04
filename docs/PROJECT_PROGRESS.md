@@ -256,6 +256,20 @@ Not built (see the plan): link to the personal ledger (Phase 3), recurring bills
 
 ---
 
+## Payment Auto-Capture (Android) — v1.19.0 (Dec 2026) — ✅ BUILT, NOT TESTED ON A PHONE
+
+Details: `docs/PAYMENT_CAPTURE.md`.
+
+- [x] Native NotificationListenerService + on-device queue + `PaymentNotifications` Capacitor plugin
+- [x] Parser for Google Wallet / JazzCash / Easypaisa / bank alerts (`npm run test:capture`, 15 cases)
+- [x] "Payments detected" banner + review sheet (wallet/category suggestions, duplicate warning, ignore app)
+- [x] Settings → Auto-capture payments (access, pause, ignored apps, Android 13 restricted-settings help)
+- [x] Privacy page disclosure
+- [ ] **Java code not compiled yet** — no Android SDK on the dev PC; build and test on a phone
+- [ ] Collect real (anonymised) bank/wallet notifications into the parser tests
+
+---
+
 ## Bug Fixes Applied
 
 | Bug | Root Cause | Fix |

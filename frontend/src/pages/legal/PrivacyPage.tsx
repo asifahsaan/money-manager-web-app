@@ -32,6 +32,14 @@ const SECTIONS: { title: string; points: string[] }[] = [
     ],
   },
   {
+    title: 'Payment notifications (Android app)',
+    points: [
+      'Only if you turn on Notification access, the Android app reads notifications that mention a rupee amount, such as Google Wallet, JazzCash, Easypaisa or bank alerts. Other notifications are ignored and not stored.',
+      'Matching notifications stay on your phone until you review them. Only the ones you choose to save are sent to the server, as normal transactions.',
+      'You can pause this in Settings or turn off Notification access in Android settings at any time.',
+    ],
+  },
+  {
     title: 'Your choices',
     points: [
       'You can edit or delete your entries at any time.',

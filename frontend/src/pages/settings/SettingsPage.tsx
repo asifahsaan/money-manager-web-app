@@ -6,6 +6,7 @@ import { z } from 'zod';
 import toast from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { ChevronRight, History, Home, LogOut, User as UserIcon, Lock, Wallet, Mail, Palette } from 'lucide-react';
+import { PaymentCaptureSettings } from '@/components/capture/PaymentCaptureSettings';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { cachedHome, saveHomePreference } from '@/lib/home';
 import type { HomeScreen } from '@/services/user.service';
@@ -183,6 +184,9 @@ export function SettingsPage() {
           </div>
         </div>
       </section>
+
+      {/* Payment notifications → transactions (Android app) */}
+      <PaymentCaptureSettings />
 
       {/* Activity log — on phones the sidebar link isn't there */}
       <Link to="/activity-log" className="flex items-center gap-3 bg-white rounded-xl border border-gray-200 p-4 hover:border-primary-300">
