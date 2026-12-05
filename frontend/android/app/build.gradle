@@ -7,8 +7,8 @@ android {
         applicationId "com.asifahsaan.moneymanager"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        // CI passes -PversionCode=<run number> -PversionName=<app version> so each
-        // new APK installs as an update over the previous one
+        // CI passes -PversionCode=<run number> -PversionName=<app version>. A new APK
+        // installs over the old one only if it is also signed with the same key (below)
         versionCode((project.findProperty('versionCode') ?: '1') as Integer)
         versionName((project.findProperty('versionName') ?: '1.0') as String)
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
@@ -16,6 +16,20 @@ android {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
+        }
+    }
+    // The same signing key for every CI build (see docs/ANDROID_SIGNING.md).
+    // Without these variables Android's own throwaway debug key is used.
+    signingConfigs {
+        debug {
+            def keystore = System.getenv('SIGNING_KEYSTORE_FILE')
+            if (keystore) {
+                storeFile file(keystore)
+                storeType 'pkcs12'
+                storePassword System.getenv('SIGNING_PASSWORD')
+                keyAlias 'moneymanager'
+                keyPassword System.getenv('SIGNING_PASSWORD')
+            }
         }
     }
     buildTypes {
