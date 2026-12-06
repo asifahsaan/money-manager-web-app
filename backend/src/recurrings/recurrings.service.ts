@@ -148,7 +148,7 @@ export class RecurringsService {
         accountId: r.accountId,
         type: r.transactionType,
         amount: r.amount,
-        description: r.description ?? `Recurring: ${r.frequency}`,
+        description: r.description?.trim() || null,
         date: txDate,
         time: r.time,
         // same convention as TransactionsService.buildDates: local wall time stored as UTC

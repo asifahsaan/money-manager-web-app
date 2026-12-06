@@ -181,7 +181,7 @@ export class TransactionsService {
           date,
           time: dto.time !== undefined ? dto.time : existing.time,
           datetime,
-          description: dto.description !== undefined ? dto.description : existing.description,
+          description: dto.description !== undefined ? dto.description.trim() || null : existing.description,
           memo: dto.memo !== undefined ? dto.memo : existing.memo,
           categoryId: dto.categoryId !== undefined ? dto.categoryId : existing.categoryId,
           walletId: type !== TransactionType.TRANSFER

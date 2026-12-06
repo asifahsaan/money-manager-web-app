@@ -242,7 +242,8 @@ export function TransactionModal({ accountId, currency, onClose, editing, defaul
         amount: Number(data.amount),
         date: data.date,
         time: data.time ? data.time.substring(0, 5) : undefined,
-        description: data.description || undefined,
+        // An edit sends '' so that clearing the note really removes it
+        description: editing ? data.description ?? '' : data.description || undefined,
         categoryId: data.type !== 'TRANSFER' ? data.categoryId : undefined,
         walletId: data.type !== 'TRANSFER' ? data.walletId : undefined,
         fromWalletId: data.type === 'TRANSFER' ? data.fromWalletId : undefined,

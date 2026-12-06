@@ -15,6 +15,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.17.2',
+    date: '2026-12-06',
+    title: 'Cleaner recurring entries',
+    changes: [
+      { kind: 'fixed', text: 'Entries added automatically by Recurring are no longer titled "Recurring: WEEKLY". They show their category name, including the ones already added.' },
+      { kind: 'fixed', text: 'Clearing the note on a transaction now saves.' },
+    ],
+  },
+  {
     version: '1.17.1',
     date: '2026-11-25',
     title: 'See your password as you type',
