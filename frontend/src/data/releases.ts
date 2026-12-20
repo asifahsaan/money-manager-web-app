@@ -15,6 +15,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.17.4',
+    date: '2026-12-20',
+    title: 'Budgets for the whole year',
+    changes: [
+      { kind: 'new', text: 'Budgets has a Month / Year switch. Year shows the whole year at a glance: totals, each month, and each category.' },
+      { kind: 'improved', text: 'Tap a month in the Year view to open that month.' },
+    ],
+  },
+  {
     version: '1.17.3',
     date: '2026-12-20',
     title: 'Budgets by month',

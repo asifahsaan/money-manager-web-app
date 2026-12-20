@@ -16,6 +16,7 @@ import { StatCard, SectionBar, AddButton } from '@/components/shared/StatCard';
 import { CategoryCombobox } from '@/components/shared/CategoryCombobox';
 import { WeekdayPicker, weekdaysLabel, countWeekdays } from '@/components/shared/WeekdayPicker';
 import { budgetPace, paceDay } from '@/lib/budget-pace';
+import { BudgetYearView, budgetsInYear } from './BudgetYearView';
 
 const PERIODS: { value: PeriodType; label: string }[] = [
   { value: 'DAILY', label: 'Daily' },
@@ -48,6 +49,9 @@ export function BudgetTab() {
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
   // The month being looked at; budgets are listed per month
   const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  // Month = one month's cards; Year = the whole year at a glance
+  const [view, setView] = useState<'month' | 'year'>('month');
+  const year = month.getFullYear();
   const isCurrentMonth = isSameMonth(month, new Date());
   const monthStartStr = format(month, 'yyyy-MM-dd');
   const monthEndStr = format(endOfMonth(month), 'yyyy-MM-dd');
@@ -59,7 +63,10 @@ export function BudgetTab() {
   });
 
   // Every budget whose dates overlap the chosen month (a custom period can cover several)
-  const budgets = allBudgets.filter((b) => b.startDate.substring(0, 10) <= monthEndStr && b.endDate.substring(0, 10) >= monthStartStr);
+  const monthBudgets = allBudgets.filter((b) => b.startDate.substring(0, 10) <= monthEndStr && b.endDate.substring(0, 10) >= monthStartStr);
+  const yearBudgets = budgetsInYear(allBudgets, year);
+  // The summary, list and empty state follow whichever view is open
+  const budgets = view === 'year' ? yearBudgets : monthBudgets;
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories', accountId],
@@ -134,23 +141,36 @@ export function BudgetTab() {
     <div className="space-y-3">
       <SectionBar
         title="Budgets"
-        meta={budgets.length ? `${budgets.length} in ${format(month, 'MMMM yyyy')} · spending limits per category` : 'Set a spending limit per category'}
+        meta={budgets.length ? `${budgets.length} in ${view === 'year' ? year : format(month, 'MMMM yyyy')} · spending limits per category` : 'Set a spending limit per category'}
       >
         <AddButton label="Add budget" onClick={() => openAdd()} />
       </SectionBar>
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-xl bg-gray-100 p-0.5" role="tablist" aria-label="Budget view">
+          {([['month', 'Month'], ['year', 'Year']] as const).map(([v, label]) => (
+            <button
+              key={v}
+              role="tab"
+              aria-selected={view === v}
+              onClick={() => setView(v)}
+              className={cn('rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors', view === v ? 'bg-surface text-ink shadow-sm' : 'text-ink-muted hover:text-ink')}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
         <div className="inline-flex items-center rounded-xl border border-line bg-surface p-0.5">
-          <button onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Previous month" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-gray-100 hover:text-ink">
+          <button onClick={() => setMonth((m) => addMonths(m, view === 'year' ? -12 : -1))} aria-label={view === 'year' ? 'Previous year' : 'Previous month'} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-gray-100 hover:text-ink">
             <ChevronLeft size={16} />
           </button>
-          <span className="min-w-[132px] text-center text-sm font-semibold text-ink">{format(month, 'MMMM yyyy')}</span>
-          <button onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Next month" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-gray-100 hover:text-ink">
+          <span className="min-w-[132px] text-center text-sm font-semibold text-ink">{view === 'year' ? year : format(month, 'MMMM yyyy')}</span>
+          <button onClick={() => setMonth((m) => addMonths(m, view === 'year' ? 12 : 1))} aria-label={view === 'year' ? 'Next year' : 'Next month'} className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-gray-100 hover:text-ink">
             <ChevronRight size={16} />
           </button>
         </div>
-        {!isCurrentMonth && (
-          <button onClick={() => setMonth(startOfMonth(new Date()))} className="text-xs font-semibold text-primary-600 hover:underline">This month</button>
+        {(view === 'year' ? year !== new Date().getFullYear() : !isCurrentMonth) && (
+          <button onClick={() => setMonth(startOfMonth(new Date()))} className="text-xs font-semibold text-primary-600 hover:underline">{view === 'year' ? 'This year' : 'This month'}</button>
         )}
       </div>
 
@@ -232,11 +252,18 @@ export function BudgetTab() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-[124px]" />)}</div>
       ) : budgets.length === 0 ? (
         <div className="card py-10 text-center">
-          <p className="text-sm text-gray-400">{allBudgets.length ? `No budgets in ${format(month, 'MMMM yyyy')}` : 'No budgets yet'}</p>
+          <p className="text-sm text-gray-400">{allBudgets.length ? `No budgets in ${view === 'year' ? year : format(month, 'MMMM yyyy')}` : 'No budgets yet'}</p>
           <button onClick={() => openAdd()} className="mt-2 text-sm text-amber-600 font-semibold hover:underline">
-            {allBudgets.length ? `Add a budget for ${format(month, 'MMMM')}` : 'Create your first budget'}
+            {allBudgets.length ? `Add a budget for ${view === 'year' ? year : format(month, 'MMMM')}` : 'Create your first budget'}
           </button>
         </div>
+      ) : view === 'year' ? (
+        <BudgetYearView
+          budgets={yearBudgets}
+          year={year}
+          currency={currency}
+          onPickMonth={(m) => { setMonth(startOfMonth(m)); setView('month'); }}
+        />
       ) : (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
           {[...budgets].sort((x, y) => y.percentage - x.percentage).map((b) => (
