@@ -4,13 +4,13 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import toast from 'react-hot-toast';
-import { X, Trash2, AlertTriangle, CalendarDays, Pencil } from 'lucide-react';
+import { X, Trash2, AlertTriangle, CalendarDays, Pencil, ChevronLeft, ChevronRight } from 'lucide-react';
 import { useAccountStore } from '@/stores/account.store';
 import { budgetService } from '@/services/budget.service';
 import { categoryService } from '@/services/category.service';
 import { formatCurrency, cn } from '@/lib/utils';
 import { Budget, PeriodType } from '@/types';
-import { differenceInCalendarDays, format, parseISO } from 'date-fns';
+import { addMonths, differenceInCalendarDays, endOfMonth, format, isSameMonth, parseISO, startOfMonth } from 'date-fns';
 import { resolveIcon } from '@/lib/category-icons';
 import { StatCard, SectionBar, AddButton } from '@/components/shared/StatCard';
 import { CategoryCombobox } from '@/components/shared/CategoryCombobox';
@@ -46,12 +46,20 @@ export function BudgetTab() {
   // Spending days for the per-day allowance; all seven = every day
   const [days, setDays] = useState<number[]>([0, 1, 2, 3, 4, 5, 6]);
   const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
+  // The month being looked at; budgets are listed per month
+  const [month, setMonth] = useState(() => startOfMonth(new Date()));
+  const isCurrentMonth = isSameMonth(month, new Date());
+  const monthStartStr = format(month, 'yyyy-MM-dd');
+  const monthEndStr = format(endOfMonth(month), 'yyyy-MM-dd');
 
-  const { data: budgets = [], isLoading } = useQuery({
+  const { data: allBudgets = [], isLoading } = useQuery({
     queryKey: ['budgets', accountId],
     queryFn: () => budgetService.getAll(accountId!),
     enabled: !!accountId,
   });
+
+  // Every budget whose dates overlap the chosen month (a custom period can cover several)
+  const budgets = allBudgets.filter((b) => b.startDate.substring(0, 10) <= monthEndStr && b.endDate.substring(0, 10) >= monthStartStr);
 
   const { data: categories = [] } = useQuery({
     queryKey: ['categories', accountId],
@@ -90,7 +98,8 @@ export function BudgetTab() {
   function openAdd() {
     setEditing(null);
     setDays([0, 1, 2, 3, 4, 5, 6]);
-    reset({ periodType: 'MONTHLY', startDate: today, endDate: monthEnd, categoryId: '', amount: '' });
+    // A new budget starts in the month being viewed
+    reset({ periodType: 'MONTHLY', startDate: isCurrentMonth ? today : monthStartStr, endDate: monthEndStr, categoryId: '', amount: '' });
     setShowForm(true);
   }
   function openEdit(b: Budget) {
@@ -125,10 +134,25 @@ export function BudgetTab() {
     <div className="space-y-3">
       <SectionBar
         title="Budgets"
-        meta={budgets.length ? `${budgets.length} active · spending limits per category` : 'Set a spending limit per category'}
+        meta={budgets.length ? `${budgets.length} in ${format(month, 'MMMM yyyy')} · spending limits per category` : 'Set a spending limit per category'}
       >
         <AddButton label="Add budget" onClick={() => openAdd()} />
       </SectionBar>
+
+      <div className="flex items-center gap-2">
+        <div className="inline-flex items-center rounded-xl border border-line bg-surface p-0.5">
+          <button onClick={() => setMonth((m) => addMonths(m, -1))} aria-label="Previous month" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-gray-100 hover:text-ink">
+            <ChevronLeft size={16} />
+          </button>
+          <span className="min-w-[132px] text-center text-sm font-semibold text-ink">{format(month, 'MMMM yyyy')}</span>
+          <button onClick={() => setMonth((m) => addMonths(m, 1))} aria-label="Next month" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-muted hover:bg-gray-100 hover:text-ink">
+            <ChevronRight size={16} />
+          </button>
+        </div>
+        {!isCurrentMonth && (
+          <button onClick={() => setMonth(startOfMonth(new Date()))} className="text-xs font-semibold text-primary-600 hover:underline">This month</button>
+        )}
+      </div>
 
       {budgets.length > 0 && <BudgetSummary budgets={budgets} currency={currency} />}
 
@@ -208,9 +232,9 @@ export function BudgetTab() {
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="skeleton h-[124px]" />)}</div>
       ) : budgets.length === 0 ? (
         <div className="card py-10 text-center">
-          <p className="text-sm text-gray-400">No budgets yet</p>
+          <p className="text-sm text-gray-400">{allBudgets.length ? `No budgets in ${format(month, 'MMMM yyyy')}` : 'No budgets yet'}</p>
           <button onClick={() => openAdd()} className="mt-2 text-sm text-amber-600 font-semibold hover:underline">
-            Create your first budget
+            {allBudgets.length ? `Add a budget for ${format(month, 'MMMM')}` : 'Create your first budget'}
           </button>
         </div>
       ) : (

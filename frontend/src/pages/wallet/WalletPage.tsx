@@ -118,7 +118,14 @@ export function WalletPage() {
   const openDebts = debts.filter((d) => d.status !== 'CLOSED');
   const tabBadge: Record<Tab, { n: number; alert?: boolean }> = {
     wallets: { n: wallets.length },
-    budget: { n: budgets.length, alert: budgets.some((b) => b.percentage >= 100) },
+    // Budgets of the current month; the tab itself can browse other months
+    budget: (() => {
+      const now = new Date();
+      const first = format(new Date(now.getFullYear(), now.getMonth(), 1), 'yyyy-MM-dd');
+      const last = format(new Date(now.getFullYear(), now.getMonth() + 1, 0), 'yyyy-MM-dd');
+      const thisMonth = budgets.filter((b) => b.startDate.substring(0, 10) <= last && b.endDate.substring(0, 10) >= first);
+      return { n: thisMonth.length, alert: thisMonth.some((b) => b.percentage >= 100) };
+    })(),
     goals: { n: goals.length },
     debt: { n: openDebts.length, alert: openDebts.some((d) => ['overdue', 'today'].includes(dueStatus(d).kind)) },
     recurring: { n: recurrings.length },

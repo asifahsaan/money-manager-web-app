@@ -15,6 +15,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.17.3',
+    date: '2026-12-20',
+    title: 'Budgets by month',
+    changes: [
+      { kind: 'new', text: 'Budgets are listed one month at a time, with arrows to move to earlier or later months. The totals above them cover that month only.' },
+      { kind: 'improved', text: 'The Budgets tab count and the red alert dot now follow the current month.' },
+    ],
+  },
+  {
     version: '1.17.2',
     date: '2026-12-06',
     title: 'Cleaner recurring entries',
