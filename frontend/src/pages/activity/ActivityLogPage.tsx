@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { format, isToday, isYesterday, parseISO } from 'date-fns';
+import { endOfMonth, format, isToday, isYesterday, parseISO, startOfMonth } from 'date-fns';
 import { ChevronDown, History, Loader2, Pencil, Plus, Trash2, type LucideIcon } from 'lucide-react';
 import { useAccountStore } from '@/stores/account.store';
 import { auditService, type AuditAction, type AuditChange, type AuditEntry, type AuditPage, type AuditRow } from '@/services/audit.service';
@@ -64,6 +64,22 @@ function value(field: string, v: unknown, names: Names, currency: string): strin
 }
 const prettyEnum = (s: string) => (/^[A-Z_]+$/.test(s) ? s.charAt(0) + s.slice(1).toLowerCase().replace(/_/g, ' ') : s);
 
+/** "December 2026" for a whole month, else "1 Dec – 15 Jan 2027". */
+function periodLabel(start: unknown, end: unknown): string {
+  if (typeof start !== 'string' || typeof end !== 'string') return '';
+  const s = parseISO(start.slice(0, 10));
+  const e = parseISO(end.slice(0, 10));
+  if (format(s, 'yyyy-MM-dd') === format(startOfMonth(s), 'yyyy-MM-dd') && format(e, 'yyyy-MM-dd') === format(endOfMonth(s), 'yyyy-MM-dd')) return format(s, 'MMMM yyyy');
+  return `${format(s, 'd MMM')}${s.getFullYear() === e.getFullYear() ? '' : ' ' + s.getFullYear()} – ${format(e, 'd MMM yyyy')}`;
+}
+
+/** What an edit changed, in a line: "Amount Rs. 8,000 → Rs. 10,000 · Ends 31 Dec 2026 → 31 Jan 2027". */
+function changeSummary(c: AuditChange, names: Names, currency: string): string {
+  if (c.action !== 'updated' || !c.before || !c.after || !c.changed.length) return '';
+  const shown = c.changed.slice(0, 3).map((f) => `${FIELD_LABEL[f] ?? f} ${value(f, c.before![f], names, currency)} → ${value(f, c.after![f], names, currency)}`);
+  return shown.join(' · ') + (c.changed.length > 3 ? ` · +${c.changed.length - 3} more` : '');
+}
+
 /** One line naming the record, e.g. "Expense Rs. 900 · Cashew · Cash". */
 function describe(c: AuditChange, names: Names, currency: string): string {
   const r = (c.after ?? c.before ?? {}) as AuditRow;
@@ -81,19 +97,30 @@ function describe(c: AuditChange, names: Names, currency: string): string {
     case 'DebtEntry':
       return parts(`${r.type === 'COLLECTION' ? 'Payment received' : 'Payment made'} ${money(r.amount)}`, names.debts[String(r.debtId)] ?? '', text(r.note), r.date ? value('date', r.date, names, currency) : '');
     case 'Debt':
-      return parts(`${r.type === 'RECEIVABLE' ? 'Lent to' : 'Borrowed from'} ${text(r.personName)} ${money(r.totalAmount)}`, text(r.description));
+      return parts(
+        `${r.type === 'RECEIVABLE' ? 'Lent to' : 'Borrowed from'} ${text(r.personName)} ${money(r.totalAmount)}`,
+        text(r.description),
+        r.date ? value('date', r.date, names, currency) : '',
+        r.dueDate ? `due ${value('dueDate', r.dueDate, names, currency)}` : '',
+      );
     case 'Wallet':
-      return `${text(r.name)}${c.sideEffect ? ' balance' : ''}`;
-    case 'Category':
-      return text(r.name);
-    case 'Budget':
-      return parts(`${names.categories[String(r.categoryId)] ?? 'Budget'} ${money(r.amount)}`, prettyEnum(String(r.periodType ?? '')));
+      return c.sideEffect ? `${text(r.name)} balance` : parts(text(r.name), prettyEnum(String(r.type ?? '')));
+    case 'Category': {
+      const parent = r.parentCategoryId != null ? names.categories[String(r.parentCategoryId)] : '';
+      return parts(text(r.name), prettyEnum(String(r.type ?? '')), parent ? `under ${parent}` : '');
+    }
+    case 'Budget': {
+      const days = Array.isArray(r.activeWeekdays) && r.activeWeekdays.length ? value('activeWeekdays', r.activeWeekdays, names, currency) : '';
+      return parts(`${names.categories[String(r.categoryId)] ?? 'Budget'} ${money(r.amount)}`, prettyEnum(String(r.periodType ?? '')), periodLabel(r.startDate, r.endDate), days);
+    }
     case 'Goal':
-      return parts(text(r.name), `target ${money(r.targetAmount)}`);
+      return parts(text(r.name), `target ${money(r.targetAmount)}`, r.goalDate ? `by ${value('goalDate', r.goalDate, names, currency)}` : '');
     case 'GoalEntry':
-      return parts(`${r.type === 'WITHDRAW' ? 'Taken out' : 'Added'} ${money(r.amount)}`, names.goals[String(r.goalId)] ?? '');
-    case 'Recurring':
-      return parts(`${prettyEnum(String(r.transactionType))} ${money(r.amount)}`, text(r.description), prettyEnum(String(r.frequency ?? '')));
+      return parts(`${r.type === 'WITHDRAW' ? 'Taken out' : 'Added'} ${money(r.amount)}`, names.goals[String(r.goalId)] ?? '', r.date ? value('date', r.date, names, currency) : '');
+    case 'Recurring': {
+      const days = Array.isArray(r.weekdays) && r.weekdays.length ? value('weekdays', r.weekdays, names, currency) : '';
+      return parts(`${prettyEnum(String(r.transactionType))} ${money(r.amount)}`, text(r.description), names.categories[String(r.categoryId)] ?? '', prettyEnum(String(r.frequency ?? '')), days, r.time ? `at ${r.time}` : '');
+    }
     default:
       return '';
   }
@@ -155,6 +182,9 @@ function EntryCard({ e, names, currency }: { e: AuditEntry; names: Names; curren
             {main.length > 1 && <span className="font-normal text-ink-muted"> + {main.length - 1} more</span>}
           </span>
           <span className="block truncate text-xs text-ink-muted">{describe(lead, names, currency)}</span>
+          {changeSummary(lead, names, currency) && (
+            <span className="mt-0.5 block truncate text-xs font-medium text-ink">{changeSummary(lead, names, currency)}</span>
+          )}
         </span>
         <span className="flex flex-shrink-0 flex-col items-end gap-0.5">
           <span className="text-xs tabular-nums text-ink-muted">{format(parseISO(e.at), 'h:mm a')}</span>

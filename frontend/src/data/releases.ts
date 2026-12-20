@@ -15,6 +15,15 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.17.5',
+    date: '2026-12-21',
+    title: 'Clearer Activity Log',
+    changes: [
+      { kind: 'improved', text: 'Activity Log entries say which month or dates a budget is for, and an edit shows what changed right under the title, like Amount Rs. 8,000 → Rs. 10,000.' },
+      { kind: 'improved', text: 'Debts, goals, recurring items, wallets and categories show more detail too: dates, due dates, days, type and parent category.' },
+    ],
+  },
+  {
     version: '1.17.4',
     date: '2026-12-20',
     title: 'Budgets for the whole year',
